@@ -165,6 +165,57 @@ test('a song that cannot be a final is refused instead of interpreted', async t 
   }
 })
 
+test('a song with one recording is offered only when naming it final would free something', async t => {
+  const l = await library(t)
+  const work = await l.song('P', '작업 자료 있음', { files: { 'a b#.mp3': 's', 'yue-mlx/latent.npy': '1' } }); const retried = await l.song('P', '실패 뒤 성공', { meta: { lyrics: LYRICS } })
+  await l.song('P', '실패 뒤 성공 — 1', { meta: { status: 'queued', lyrics: LYRICS }, files: {} }); await l.song('P', '깨끗한 곡'); await l.song('P', '가져온 곡', { meta: { imported: true }, files: { 'a.mp3': 's', 'result.json': '{}' } })
+  const { takeGroups } = await l.plan()
+  assert.deepEqual(takeGroups.map(group => group.songs[0].dir).sort(), [work, retried].sort())
+  assert.match(takeGroups.find(group => group.songs[0].dir === work).songs[0].audioUrl, /^file:.*a%20b%23\.mp3$/)
+})
+
+// The window, with just enough of a page to press its buttons.
+function cleanScreen (preview, clean, { confirmed = true } = {}) {
+  const make = tag => ({ tag, children: [], dataset: {}, classes: new Set(), listeners: {}, textContent: '', disabled: false,
+    classList: { add (...names) { for (const name of names) this.owner.classes.add(name) }, remove (...names) { for (const name of names) this.owner.classes.delete(name) }, toggle (name, on) { this.owner.classes[on ? 'add' : 'delete'](name) } },
+    append (...items) { this.children.push(...items) }, replaceChildren (...items) { this.children = items }, setAttribute () {}, focus () {}, showModal () { this.open = true }, close () { this.open = false; this.onclose() },
+    all () { return this.children.flatMap(item => [item, ...item.all()]) }, querySelectorAll () { return this.all().filter(item => item.tag === 'input' && item.checked) }, words () { return [this, ...this.all()].map(item => item.textContent).join('|') } })
+  const element = tag => { const item = make(tag); item.classList.owner = item; return item }
+  const nodes = {}; const calls = { confirms: [], released: [], cleaned: [], toasts: [], problems: [], refreshed: 0 }
+  const context = { document: { createElement: element }, $: id => nodes[id] || (nodes[id] = element(id)), window: { yue: { cleanPreview: async input => preview(input), clean: async id => { calls.cleaned.push(id); return clean() } } },
+    confirm: text => { calls.confirms.push(text); return confirmed }, releaseMini: dir => calls.released.push(dir), refresh: async () => { calls.refreshed += 1 }, toast: text => calls.toasts.push(text), showProblem: (...args) => calls.problems.push(args), clock: String, selected: { dir: '/s/b' }, miniPlayer: {} }
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../renderer/song-clean.js'), 'utf8'), context)
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  return { $: context.$, calls, context, press: async id => { context.$(id).onclick(); await settle(); await settle() }, tick: dir => { const box = context.$('cleanGroups').all().find(item => item.tag === 'input' && item.value === dir); box.checked = true; box.onchange() } }
+}
+const take = (dir, extra) => ({ dir, title: dir, project: 'P', bytes: 10, audioUrl: 'file:///x', ...extra })
+const GROUPS = { ok: true, takeGroups: [{ title: '노래', count: 2, bytes: 20, songs: [take('/s/a'), take('/s/b')] }, { title: '가져온 곡', count: 2, bytes: 20, songs: [take('/s/c', { imported: true }), take('/s/d', { imported: true })] }] }
+const PLAN = { ok: true, planId: 'p', bytes: 2e6, keep: [{ dir: '/s/a', title: '남길 곡', remains: ['a.mp3', 'score.abc'] }], items: [{ kind: 'take', path: '/s/b', title: '지울 곡', reason: '이유', bytes: 2e6 }, { kind: 'stages', path: '/s/a/yue-mlx', title: '남길 곡', reason: '작업', bytes: 1 }], skipped: [{ path: '/s/z', title: '남는 곡', reason: '남기는 이유' }], takeGroups: [] }
+
+test('the app deletes only after a final is ticked, the list is shown and the deletion is confirmed', async () => {
+  const asked = []; const ui = cleanScreen(input => { asked.push(input); return input.keep ? PLAN : GROUPS }, () => ({ ok: true, removed: [{ path: '/s/b' }], skipped: [], freedBytes: 2e6 }))
+  await ui.press('openClean')
+  assert.equal(ui.$('cleanDialog').open, true); assert.equal(ui.$('cleanCheck').disabled, true); assert.doesNotMatch(ui.$('cleanGroups').words(), /\/s\/c/); assert.match(ui.$('cleanGroups').words(), /1곡은 자동으로/)
+  await ui.press('cleanCheck'); assert.equal(asked.length, 1)
+  ui.tick('/s/a'); assert.equal(ui.$('cleanCheck').disabled, false)
+  await ui.press('cleanCheck'); assert.deepEqual([...asked[1].keep], ['/s/a'])
+  for (const words of [/남길 곡/, /a\.mp3, score\.abc/, /지울 곡/, /yue-mlx/, /남기는 이유/]) assert.match(ui.$('cleanList').words(), words)
+  assert.deepEqual(ui.calls.cleaned, [])
+  await ui.press('cleanRun')
+  assert.match(ui.calls.confirms[0], /영구 삭제/); assert.deepEqual(ui.calls.cleaned, ['p']); assert.deepEqual(ui.calls.released, ['/s/b'])
+  assert.equal(ui.$('cleanDialog').open, false); assert.equal(ui.context.selected, null); assert.equal(ui.calls.refreshed, 1); assert.equal(ui.calls.toasts.length, 1)
+})
+
+test('the app deletes nothing when the confirmation is refused, and shows why a list expired', async () => {
+  const refused = cleanScreen(input => input.keep ? PLAN : GROUPS, () => assert.fail('deleted'), { confirmed: false })
+  await refused.press('openClean'); refused.tick('/s/a'); await refused.press('cleanCheck'); await refused.press('cleanRun')
+  assert.deepEqual(refused.calls.cleaned, []); assert.equal(refused.$('cleanDialog').open, true)
+  const expired = cleanScreen(input => input.keep ? PLAN : GROUPS, () => ({ ok: false, message: '최종본이 바뀌었습니다' }))
+  await expired.press('openClean'); expired.tick('/s/a'); await expired.press('cleanCheck'); await expired.press('cleanRun')
+  assert.equal(expired.$('cleanMessage').textContent, '최종본이 바뀌었습니다'); assert.equal(expired.calls.refreshed, 0)
+  await expired.press('cleanRun'); assert.equal(expired.calls.cleaned.length, 1)
+})
+
 test('titles of takes reduce to the song they belong to', () => {
   for (const title of ['03 - 노래', '노래 — YuE 고음 +3반음', '노래 (OST-01) A', '노래 B', '노래 2', '노래']) assert.equal(titleKey(title), '노래', title)
   assert.notEqual(titleKey('노래방'), '노래')

@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld('yue', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   compact: () => ipcRenderer.invoke('songs:compact'),
+  cleanPreview: (input) => ipcRenderer.invoke('songs:clean-preview', input),
+  clean: (planId) => ipcRenderer.invoke('songs:clean', planId),
   open: (target) => ipcRenderer.invoke('shell:open', target),
   openLog: () => ipcRenderer.invoke('log:open'),
   log: (text) => ipcRenderer.invoke('ui:log', text),

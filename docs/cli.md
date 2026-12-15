@@ -249,7 +249,9 @@ Windows에서는 기존 숨김 메타데이터를 먼저 별도 파일로 보존
 
 ### 최종본만 남기고 정리
 
-**확정한 최종본이 있는 곡만** 정리한다. 최종본 폴더를 `keep`에 넣어 `songs:clean-preview`로 지울 목록을 확인하고, 응답의 `planId`를 `songs:clean --confirm`에 넘긴다. `keep`이 없으면 아무것도 지우지 않고 여러 버전이 있는 곡만 `takeGroups`로 보여 준다. 휴지통을 거치지 않는 **영구 삭제**다.
+앱에서는 `설정 · 도구 → 최종본만 남기고 정리`에서 버전을 들어 보고 최종본을 체크한 뒤, 지울 목록을 확인하고 삭제한다. 아래 기준은 앱과 CLI가 같다.
+
+**확정한 최종본이 있는 곡만** 정리한다. 최종본 폴더를 `keep`에 넣어 `songs:clean-preview`로 지울 목록을 확인하고, 응답의 `planId`를 `songs:clean --confirm`에 넘긴다. `keep`이 없으면 아무것도 지우지 않고, 버전이 여러 개이거나 작업 자료·실패한 시도가 남은 곡을 `takeGroups`로 보여 준다. 휴지통을 거치지 않는 **영구 삭제**다.
 
 ```bash
 node cli/road-music.js songs:clean-preview

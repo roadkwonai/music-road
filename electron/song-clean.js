@@ -8,6 +8,7 @@
 const crypto = require('node:crypto')
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 const AUDIO = /\.(?:wav|mp3|flac|m4a|aac|ogg|opus|wma|aiff?)$/i
 const SCORE = /\.(?:abc|mid|midi|musicxml|mxl)$/i
@@ -78,7 +79,7 @@ async function scanLibrary (root) {
       const audio = []
       for (const item of entries) if (item.isFile() && !item.name.startsWith('.') && AUDIO.test(item.name) && (await fs.stat(path.join(dir, item.name))).size) audio.push(item.name)
       const lines = lyricLines(meta && meta.lyrics); const lyrics = [...lines].join('')
-      songs.push({ dir, project: project.name, title, names, meta: meta || {}, readable: Boolean(meta), audio: audio.length > 0,
+      songs.push({ dir, project: project.name, title, names, meta: meta || {}, readable: Boolean(meta), playable: audio.find(name => /\.(?:wav|mp3)$/i.test(name)) || audio[0], audio: audio.length > 0,
         // An unreadable meta.json may hide a finished song: report it, never delete it.
         unreadable: !meta && (audio.length > 0 || names.includes('meta.json') || names.includes('.meta-before-lyrics.json')),
         scoreOnly: Boolean(meta && meta.scoreOnly), imported: Boolean(meta && meta.imported),
@@ -177,16 +178,18 @@ async function buildPlan ({ songsDir, project = null, keep = [] }) {
     }
   }
 
-  // Takes of one song with no final named: shown so the owner can choose, never deleted.
+  // Songs with something to clean but no final named: shown so the owner can choose, never deleted.
   const takeGroups = []; const open = scope.filter(song => song.audio && !gone.has(song) && !kept.includes(song))
   while (open.length) {
     const group = [open.shift()]
     for (let index = 0; index < group.length; index++) {
       for (let other = open.length - 1; other >= 0; other--) if (isTake(related(group[index], open[other]))) group.push(...open.splice(other, 1))
     }
-    if (group.length < 2) continue
+    // One recording is worth showing only when naming it final would free something.
+    const only = group.length < 2 && group[0]
+    if (only && (only.imported || !only.names.some(name => ATTEMPT.test(name) || STAGE_FILE.test(name) || TEMPORARY.test(name) || name === 'plan') && !scope.some(song => !song.audio && !song.scoreOnly && isTake(related(only, song))))) continue
     const songs = []
-    for (const song of group) songs.push({ dir: song.dir, title: song.title, project: song.project, createdAt: song.meta.createdAt || null, engine: song.meta.engineId || null, seconds: song.meta.seconds || null, imported: song.imported, bytes: (await measure(song.dir)).bytes })
+    for (const song of group) songs.push({ dir: song.dir, title: song.title, project: song.project, createdAt: song.meta.createdAt || null, engine: song.meta.engineId || null, seconds: song.meta.seconds || null, audioUrl: pathToFileURL(path.join(song.dir, song.playable)).href, imported: song.imported, bytes: (await measure(song.dir)).bytes })
     songs.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     takeGroups.push({ title: titleKey(group[0].title), count: songs.length, bytes: songs.reduce((sum, song) => sum + song.bytes, 0), songs })
   }

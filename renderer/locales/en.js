@@ -4,6 +4,45 @@
 ;(function () {
   const locale = {
  "exact": {
+  "함께 지우는 버전의 이전 음원": "earlier audio of a version being deleted",
+  "중단된 음원 교체가 남긴 임시 폴더": "left by an interrupted audio replacement",
+  "작업 중 남은 임시 파일": "leftover temporary file",
+  "최종본에 쓰이지 않은 이전 시도": "earlier attempt not used in the final",
+  "최종본을 만들 때 쓴 작업 자료": "work files used to make the final",
+  "제목만 같음, 비교할 가사 없음": "title only, no lyrics to compare",
+  "제목이 같고 가사 대부분 같음": "same title, mostly the same lyrics",
+  "가사 같음": "same lyrics",
+  "이 정리 계획은 더 쓸 수 없습니다. songs:clean-preview로 다시 확인해 주세요.": "This delete list can no longer be used. Please review it again.",
+  "최종본으로 교체되기 전 원본이라 남깁니다.": "Kept: the original from before it was replaced by the final.",
+  "곡 폴더에 같은 음원·악보·가사가 없어 작업 자료를 남깁니다.": "Kept: these work files hold audio, a score or lyrics found nowhere else in the song folder.",
+  "최종본에 가사가 없어 가사가 있는 이 버전을 남깁니다.": "Kept: the final has no lyrics and this version does.",
+  "최종본에 악보가 없어 악보가 있는 이 버전을 남깁니다.": "Kept: the final has no score and this version does.",
+  "악보만 만든 초안이라 남깁니다.": "Kept: score-only draft.",
+  "곡 정보를 읽을 수 없어 남깁니다.": "Kept: song information could not be read.",
+  "외부에서 가져온 음원이라 남깁니다.": "Kept: imported audio.",
+  "최종본과 제목은 같지만 가사가 달라 별개의 곡으로 보고 남깁니다.": "Kept: same title as the final but different lyrics, so treated as another song.",
+  "다른 작업이 끝난 뒤에 정리해 주세요.": "Clean up after the other work has finished.",
+  "지울 항목이 없습니다.": "Nothing to delete.",
+  "지우지 않고 남기는 것": "Left in place",
+  "남기는 최종본": "Finals to keep",
+  "정리할 버전이나 작업 파일이 있는 곡이 없습니다.": "No song has versions or work files to clean up.",
+  "여러 버전이 있는 곡을 찾는 중…": "Looking for songs with several versions…",
+  "최종본을 고르면 지울 목록을 보여 줍니다.": "Mark a final to see what would be deleted.",
+  "이 음원을 재생하지 못했습니다.": "Could not play this audio.",
+  "지우는 버전의 이전 음원": "Earlier audio of deleted versions",
+  "임시 파일": "Temporary files",
+  "쓰이지 않은 이전 시도": "Unused earlier attempts",
+  "최종본의 작업 파일": "Work files of finals",
+  "실패한 시도": "Failed attempts",
+  "다른 버전": "Other versions",
+  "영구 삭제": "Delete permanently",
+  "다시 고르기": "Choose again",
+  "휴지통으로 가지 않는 영구 삭제입니다.": "This is permanent and does not use the Trash.",
+  "지울 목록 확인": "Review delete list",
+  "남길 버전을 모두 체크하세요. 체크하지 않은 버전은 지울 목록에 들어갑니다. 하나도 체크하지 않은 곡은 그대로 둡니다.": "Check every version you want to keep. Unchecked versions go on the delete list. Songs with nothing checked are left alone.",
+  "최종본으로 고른 곡만 정리합니다. 최종본의 음원·가사·악보는 지우지 않습니다.": "Only songs you mark as final are cleaned up. A final's audio, lyrics and score are never deleted.",
+  "최종본으로 정한 곡의 다른 버전·실패한 시도·작업 파일을 지웁니다": "Deletes other versions, failed attempts and work files of the songs you mark as final",
+  "최종본만 남기고 정리": "Keep finals, clean up the rest",
   "회전 CD": "Spinning CD",
   "CD 크기": "CD size",
   "CD 표지": "CD cover",
@@ -978,6 +1017,78 @@
   "트랙리스트 그림이 올바르지 않습니다.": "The tracklist image is invalid."
  },
  "patterns": [
+  [
+   "{0} 듣기",
+   "Play {0}"
+  ],
+  [
+   "최종본 {0}곡 선택",
+   "{0} finals selected"
+  ],
+  [
+   "{0}개 버전 · {1}",
+   "{0} versions · {1}"
+  ],
+  [
+   "외부에서 가져온 음원만 있는 {0}곡은 자동으로 지우지 않아 표시하지 않았습니다.",
+   "{0} songs with only imported audio are not listed because they are never deleted automatically."
+  ],
+  [
+   "남는 파일: 가사·곡 정보(meta.json), {0}",
+   "Files kept: lyrics and song info (meta.json), {0}"
+  ],
+  [
+   "최종본 「{0}」의 다른 버전 ({1}) · {2}",
+   "Another version of the final “{0}” ({1}) · {2}"
+  ],
+  [
+   "최종본 「{0}」의 실패한 시도 ({1}) · {2}",
+   "Failed attempt at the final “{0}” ({1}) · {2}"
+  ],
+  [
+   "최종본 「{0}」의 실패한 시도, 이어서 만들 수 있는 단계가 남아 있음 ({1}) · {2}",
+   "Failed attempt at the final “{0}”, could still be resumed ({1}) · {2}"
+  ],
+  [
+   "최종본을 만들 때 쓴 작업 자료 · {0}",
+   "work files used to make the final · {0}"
+  ],
+  [
+   "최종본에 쓰이지 않은 이전 시도 · {0}",
+   "earlier attempt not used in the final · {0}"
+  ],
+  [
+   "작업 중 남은 임시 파일 · {0}",
+   "leftover temporary file · {0}"
+  ],
+  [
+   "중단된 음원 교체가 남긴 임시 폴더 · {0}",
+   "left by an interrupted audio replacement · {0}"
+  ],
+  [
+   "함께 지우는 버전의 이전 음원 · {0}",
+   "earlier audio of a version being deleted · {0}"
+  ],
+  [
+   "{0}개 항목을 지워 {1}를 비웁니다.",
+   "Deletes {0} items and frees {1}."
+  ],
+  [
+   "{0}개 항목을 영구 삭제할까요?\n휴지통으로 가지 않아 되돌릴 수 없습니다.\n최종본의 음원·가사·악보는 지우지 않습니다.",
+   "Delete {0} items permanently?\nThey do not go to the Trash and cannot be restored.\nThe finals' audio, lyrics and scores are not deleted."
+  ],
+  [
+   "{0}를 비웠습니다. 최종본은 그대로 있습니다.",
+   "Freed {0}. The finals are untouched."
+  ],
+  [
+   "{0}를 비웠고 {1}개는 남겼습니다",
+   "Freed {0}, left {1} in place"
+  ],
+  [
+   "미리보기 뒤에 최종본 「{0}」이 바뀌거나 사라져 아무것도 지우지 않았습니다. 다시 미리보기해 주세요.",
+   "The final “{0}” changed or disappeared after the review, so nothing was deleted. Please review again."
+  ],
   ["{0}곡을 저장했습니다.", "Saved {0} songs."],
   [
    "약 {0}GB 내려받기 · 여유 공간 {1}GB 필요",

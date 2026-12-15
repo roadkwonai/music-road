@@ -26,6 +26,9 @@ from yue_options import normalize_advanced, normalize_runtime, normalize_seed, r
 
 MODEL_REVISION = "1a96eca688d6ae5d7f0feb88573fec89920fcd19"
 VAE_REVISION = "95535e72a97bc0f09b8ada125d26b4009428c0e8"
+# FTW v2 runs on the same installed runtime with its own weights (see yue_ftw_runtime.py).
+FTW = os.environ.get("ROADMUSIC_YUE_MLX_VARIANT") == "ftw"
+ENGINE_ID, ENGINE_LABEL = ("yue-ftw", "YuE2 FTW v2") if FTW else ("yue-mlx", "YuE2 MLX")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,179}\Z")
 _lock = threading.Lock()
 
@@ -52,7 +55,7 @@ def runtime_paths():
     if not root_value:
         raise RuntimeError("YuE2 MLX 실행 위치를 찾지 못했습니다. 엔진을 다시 설치해 주세요.")
     root = Path(root_value).expanduser()
-    paths = root / "paths.json"
+    paths = Path(os.environ.get("ROADMUSIC_YUE_MLX_MANIFEST") or root / "paths.json")
     saved = {}
     if paths.is_file():
         try:
@@ -252,6 +255,8 @@ class Worker:
                            "--request", str(request_path), "--model", str(models), "--vae", str(vae),
                            "--precision", runtime["precision"], "--memory-budget-gib", str(runtime["memoryBudgetGiB"]),
                            "--vae-core-frames", str(runtime["vaeCoreFrames"]), "--output", str(attempt)]
+            if FTW:
+                command.insert(1, str(Path(__file__).with_name("yue_ftw_runtime.py")))
             if runtime["requireAc"]:
                 command.append("--require-ac")
             if job.get("instrumental") and not use_stage_adapter:
@@ -289,7 +294,7 @@ class Worker:
             if job.get("mode") == "plan":
                 if not (out / "score.abc").is_file():
                     raise RuntimeError("YuE2 MLX가 악보 파일을 만들지 못했습니다.")
-                meta = {"engine": "YuE2 MLX", "engineId": "yue-mlx", "source": paths.get("source"),
+                meta = {"engine": ENGINE_LABEL, "engineId": ENGINE_ID, "source": paths.get("source"),
                         "id": request["id"], "style": request["style"], "lyrics": request["lyrics"],
                         "cot": request["cot"], "seed": str(request["seed"]) if request["seed"] > 2**53 - 1 else request["seed"], "request": {**request, "seed": str(request["seed"])} if request["seed"] > 2**53 - 1 else request,
                         "scoreOnly": True, "advanced": advanced, "controls": controls, "runtime": runtime, "attempt": str(attempt),
@@ -300,7 +305,7 @@ class Worker:
             if result is None or not (out / "audio.flac").is_file():
                 raise RuntimeError("YuE2 MLX가 완성 음원을 확인하지 못했습니다.")
             audio = normalize_audio(out)
-            meta = {"engine": "YuE2 MLX", "engineId": "yue-mlx", "source": paths.get("source"),
+            meta = {"engine": ENGINE_LABEL, "engineId": ENGINE_ID, "source": paths.get("source"),
                     "model": str(models), "vae": str(vae), "id": request["id"], "style": request["style"],
                     "lyrics": request["lyrics"], "cot": request["cot"], "seed": str(request["seed"]) if request["seed"] > 2**53 - 1 else request["seed"],
                     "cfgScale": request.get("cfg_scale", 1.01 if request["cot"] == "off" else 1.0),
@@ -334,7 +339,7 @@ class Worker:
 
     def run(self):
         threading.Thread(target=self.read_stdin, daemon=True).start()
-        emit(type="ready", engine="yue-mlx", metal=True)
+        emit(type="ready", engine=ENGINE_ID, metal=True)
         while True:
             job = self.jobs.get()
             if job is None:

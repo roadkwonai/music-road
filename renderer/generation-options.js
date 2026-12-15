@@ -51,7 +51,7 @@
   function runtimeError (values = {}, engine = 'yue-mlx') {
     const invalid = fieldsError(values, runtimeProperties, 'runtime')
     if (invalid) return invalid
-    if (engine !== 'yue-mlx' && Object.keys(values).length) return 'runtime 옵션은 현재 YuE2 Apple Silicon 경로에서 지원합니다.'
+    if (!['yue-mlx', 'yue-ftw'].includes(engine) && Object.keys(values).length) return 'runtime 옵션은 현재 YuE2 Apple Silicon 경로에서 지원합니다.'
     if (values.loraScale !== undefined && !values.loraPath) return 'loraScale에는 로컬 loraPath가 필요합니다.'
     return null
   }

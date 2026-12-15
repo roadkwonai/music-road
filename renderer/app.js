@@ -117,19 +117,21 @@ const esc = (text) => String(text == null ? '' : text)
 // install button. A PC that cannot run an engine gets told why, and which cards can,
 // instead of a download that fails later.
 let engineList = []
-const ENGINE_NAMES = Object.freeze({ ace: 'ACE-Step 1.5', yue: 'YuE2 (Windows · NVIDIA)', 'yue-mlx': 'YuE2 (Apple Silicon)' })
-const SCORE_ENGINES = Object.freeze(['yue-mlx', 'yue'])
+const ENGINE_NAMES = Object.freeze({ ace: 'ACE-Step 1.5', yue: 'YuE2 (Windows · NVIDIA)', 'yue-mlx': 'YuE2 (Apple Silicon)', 'yue-ftw': 'YuE2 FTW v2 (Apple Silicon)' })
+const SCORE_ENGINES = Object.freeze(['yue-mlx', 'yue', 'yue-ftw'])
+const isMlxEngine = (id) => id === 'yue-mlx' || id === 'yue-ftw'
 const isScoreEngine = (id) => SCORE_ENGINES.includes(id)
 const engineName = (id) => ENGINE_NAMES[id] || id
 const engineIdFromSong = (song = {}) => {
   if (ENGINE_NAMES[song.engineId]) return song.engineId
   if (ENGINE_NAMES[song.engine]) return song.engine
+  if (/ftw/i.test(String(song.engine || ''))) return 'yue-ftw'
   if (/mlx/i.test(String(song.engine || ''))) return 'yue-mlx'
   if (/ace/i.test(String(song.engine || ''))) return 'ace'
   return /yue/i.test(String(song.engine || '')) ? 'yue' : null
 }
-let enginesInstalled = { yue: false, 'yue-mlx': false, ace: false }
-let enginesRepair = { yue: false, 'yue-mlx': false } // installed once, model files gone
+let enginesInstalled = { yue: false, 'yue-mlx': false, 'yue-ftw': false, ace: false }
+let enginesRepair = { yue: false, 'yue-mlx': false, 'yue-ftw': false } // installed once, model files gone
 let installingEngine = null
 let engineFirstRun = false
 
@@ -788,7 +790,7 @@ function select (song) {
 }
 
 async function resume (song) {
-  const mlx = engineIdFromSong(song) === 'yue-mlx'
+  const mlx = isMlxEngine(engineIdFromSong(song))
   const names = { plan: '악보', semantic: '노래 생성', synth: '음향 합성' }
   const done = (song.stages || []).map((stage) => names[stage]).filter(Boolean)
   const detail = mlx
@@ -1638,7 +1640,7 @@ function userRequest (song) {
   // the expert panel they would pin the length and override whatever target is picked
   // next, so only knobs the user set by hand come back.
   const advanced = { ...(song.advanced || {}) }
-  if (song.targetSeconds && engineIdFromSong(song) !== 'yue-mlx') {
+  if (song.targetSeconds && !isMlxEngine(engineIdFromSong(song))) {
     delete advanced.maxTokens
     delete advanced.minTokens
   }
@@ -1658,7 +1660,7 @@ function updateTarget () {
   $('targetCustomRow').classList.toggle('hidden', $('target').value !== 'custom')
   $('targetCustom').min = currentEngine() === 'ace' ? 1 : 20
   $('targetCustom').max = $('soundEffect')?.checked ? 30 : currentEngine() === 'ace' ? 600 : 360
-  const mlx = currentEngine() === 'yue-mlx'
+  const mlx = isMlxEngine(currentEngine())
   $('targetHint').classList.toggle('hidden', !mlx)
   $('targetHint').textContent = mlx
     ? 'Apple Silicon YuE2의 목표 길이는 기록·비교용이며 생성 길이를 직접 제어하지 않습니다. 실제 길이는 자연 종료에 따라 달라집니다.'
@@ -1694,7 +1696,7 @@ function lengthPlan (seconds, lyrics) {
 }
 
 function generationLengthPlan (engine, targetSeconds, { imported = false, soundCover = false, lyrics = '' } = {}) {
-  const naturalEos = engine === 'yue-mlx'
+  const naturalEos = isMlxEngine(engine)
   const requestedTarget = imported || soundCover ? null : targetSeconds
   return {
     naturalEos,

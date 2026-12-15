@@ -15,7 +15,7 @@ test('CLI ZIP includes install instructions, locked dependencies, and a working 
   assert.ok(result.bytes > 1000)
   const entries = execFileSync('/usr/bin/unzip', ['-Z1', result.path], { encoding: 'utf8' }).trim().split('\n')
   const name = `RoadMusic-CLI-${version}`
-  for (const file of ['cli/yue.js', 'python/yue_mlx_setup.py', 'python/yue_mlx_worker.py', 'python/yue_options.py', 'python/yue_stages.py', 'python/yue_score_tools.py', 'python/abc_tools.py', 'docs/yue-mlx.md', 'docs/yue-cli-workflow.md', 'docs/vendor/yue2/official/skills/yue2-music/scripts/abc_tools.py']) {
+  for (const file of ['cli/yue.js', 'python/yue_mlx_setup.py', 'python/yue_mlx_worker.py', 'python/yue_ftw_setup.py', 'python/yue_ftw_runtime.py', 'python/yue_options.py', 'python/yue_stages.py', 'python/yue_score_tools.py', 'python/abc_tools.py', 'docs/yue-mlx.md', 'docs/yue-cli-workflow.md', 'docs/vendor/yue2/official/skills/yue2-music/scripts/abc_tools.py']) {
     assert.ok(entries.includes(`${name}/${file}`), file)
   }
   for (const file of ['docs/README.md', 'docs/assets/brand/banner.svg', 'releases/README.md', 'DESIGN.md', '.agents/skills/harness/SKILL.md', '.agents/skills/road-music-mv/SKILL.md', '.codex/agents/mv_director.toml', '.harness/music-video/pilot-analysis.md']) {

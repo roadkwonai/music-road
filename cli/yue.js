@@ -10,6 +10,8 @@ const catalog = require('../electron/cli-catalog')
 const fail = (code, message) => Object.assign(new Error(message), { code })
 const scriptPath = () => path.resolve(__dirname, '../python/yue_score_tools.py').replace(`${path.sep}app.asar${path.sep}`, `${path.sep}app.asar.unpacked${path.sep}`)
 
+const isMlx = engine => engine === 'yue-mlx' || engine === 'yue-ftw'
+
 function locations (options) {
   const env = options.env || process.env
   let settings = {}
@@ -21,7 +23,7 @@ function locations (options) {
   const models = env.ROADMUSIC_YUE_MLX_MODELS || (typeof saved.model === 'string' && saved.model) || path.join(root, 'models')
   const python = path.join(root, 'venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   const windowsPython = settings.pythonPath || path.join(dataRoot, 'runtime', 'venv', 'Scripts', 'python.exe')
-  return { root, models, windowsPython, python: env.ROADMUSIC_SCORE_PYTHON || (fs.existsSync(python) ? python : fs.existsSync(windowsPython) ? windowsPython : process.platform === 'win32' ? 'python' : 'python3') }
+  return { root, models, ftwRoot: path.join(dataRoot, 'engines', 'yue-ftw'), windowsPython, python: env.ROADMUSIC_SCORE_PYTHON || (fs.existsSync(python) ? python : fs.existsSync(windowsPython) ? windowsPython : process.platform === 'win32' ? 'python' : 'python3') }
 }
 
 function runTool (action, request, options = {}) {
@@ -70,21 +72,21 @@ function runTool (action, request, options = {}) {
 
 async function capabilities (params = {}, options = {}) {
   const location = locations(options)
-  const engines = ['yue', 'yue-mlx'].filter(engine => !params.engine || engine === params.engine).map(engine => ({
-    engine, platform: engine === 'yue-mlx' ? 'Apple Silicon macOS' : 'Windows NVIDIA',
-    platformMatches: engine === 'yue-mlx' ? process.platform === 'darwin' && process.arch === 'arm64' : process.platform === 'win32',
+  const engines = ['yue', 'yue-mlx', 'yue-ftw'].filter(engine => !params.engine || engine === params.engine).map(engine => ({
+    engine, platform: isMlx(engine) ? 'Apple Silicon macOS' : 'Windows NVIDIA',
+    platformMatches: isMlx(engine) ? process.platform === 'darwin' && process.arch === 'arm64' : process.platform === 'win32',
     sampling: controls.advancedProperties, defaults: controls.effectiveAdvanced(),
-    runtime: engine === 'yue-mlx' ? controls.runtimeProperties : {},
-    runtimeDefaults: engine === 'yue-mlx' ? controls.runtimeDefaults : {},
-    operations: { generate: true, plan: true, externalAbc: true, replay: engine === 'yue-mlx' ? ['plan', 'synthesize', 'decode'] : [] },
+    runtime: isMlx(engine) ? controls.runtimeProperties : {},
+    runtimeDefaults: isMlx(engine) ? controls.runtimeDefaults : {},
+    operations: { generate: true, plan: true, externalAbc: true, replay: isMlx(engine) ? ['plan', 'synthesize', 'decode'] : [] },
     defaultsByMode: Object.fromEntries(['full', 'melody', 'off'].map(cot => [cot, controls.effectiveAdvanced({}, cot)])),
-    replayControls: engine === 'yue-mlx' ? {
+    replayControls: isMlx(engine) ? {
       plan: { advanced: Object.keys(controls.advancedProperties).filter(key => !key.startsWith('abc')), runtime: Object.keys(controls.runtimeProperties) },
       synthesize: { advanced: ['odeSteps'], runtime: Object.keys(controls.runtimeProperties).filter(key => key !== 'precision') },
       decode: { advanced: [], runtime: ['memoryBudgetGiB', 'requireAc', 'vaePath', 'vaeCoreFrames'] }
     } : {},
-    installation: { detected: engine === 'yue-mlx' ? fs.existsSync(path.join(location.root, 'paths.json')) : fs.existsSync(location.windowsPython), validation: 'file-presence-only; use engines:list before generation' },
-    precisionAvailability: engine === 'yue-mlx' ? Object.fromEntries(['8bit', 'bf16', '4bit'].map(precision => [precision, fs.existsSync(path.join(location.models, `ar-${precision}.safetensors`))])) : undefined
+    installation: { detected: isMlx(engine) ? fs.existsSync(path.join(engine === 'yue-ftw' ? location.ftwRoot : location.root, 'paths.json')) : fs.existsSync(location.windowsPython), validation: 'file-presence-only; use engines:list before generation' },
+    precisionAvailability: isMlx(engine) ? Object.fromEntries(['8bit', 'bf16', '4bit'].map(precision => [precision, fs.existsSync(path.join(engine === 'yue-ftw' ? path.join(location.ftwRoot, 'models') : location.models, `ar-${precision}.safetensors`))])) : undefined
   }))
   let inspected
   try { inspected = await runTool('capabilities', params.transcription || {}, options) } catch (error) { inspected = { scoreTools: { available: false, reason: error.message }, sheetSage2: { available: false, reason: error.message } } }

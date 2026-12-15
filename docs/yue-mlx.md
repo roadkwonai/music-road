@@ -57,6 +57,19 @@ node cli/road-music.js job:wait --events --json '{"jobId":"반환된-jobId","tim
 
 가사 수정에서는 [악보 선택 기준](yue-prompt-guide.md#score-choice)을 적용해 새 계획과 기존 ABC 재사용을 구분한다. 선율 고정 요구가 없고 가사 반영이 우선이면 새 악보를 우선 검토하며, 명시한 원곡 선율·제공 악보 보존은 우선한다. 완료 후 [전곡·구간 가사 검수](yue-prompt-guide.md#lyrics-verification)로 입력·악보 경로·파일 검사·자동 전사·직접 청취의 근거를 분리한다. 한 번의 성공 사례의 CFG나 구간 길이는 보편적 기본값이 아니다.
 
+<a id="ftw"></a>
+
+## FTW v2 (`yue-ftw`)
+
+`yue-ftw`는 Ruach Studio가 YuE2-3B를 28층에서 38층으로 키운 커뮤니티 모델 [YuE2-RS-FTW-4.6B v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)를 실행한다. 공식 m-a-p 모델이 아니다. 리비전 `989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59`와 파일별 SHA-256을 고정해 검증한다.
+
+- **설치:** `yue-mlx`를 먼저 설치한 뒤 `engines:install`에 `{"id":"yue-ftw"}`를 준다. 약 9.3GB를 받아 변환하고 원본은 지운다. 설치 중 25GB 여유가 필요하고, 설치 후 `engines/yue-ftw/`에 약 12GB가 남는다.
+- **공유 범위:** MLX 실행 환경과 YuE2 기본 디코더(VAE)는 `yue-mlx` 것을 같이 쓴다. `yue-mlx`를 지우면 `yue-ftw`도 쓸 수 없다. 설치된 YuE2 파일은 고치지 않으며 `python/yue_ftw_runtime.py`가 실행 중에만 층수와 체크섬 기준을 바꾼다.
+- **입력:** `song:generate`의 필드·기본값·`runtime`·악보 계획·`song:replay`가 `yue-mlx`와 같다. 기본 설정은 공식 YuE2 기본값이다. 제작사가 권하는 음악·가사 CFG 분리와 전용 디코더(256 chain, RS x3)는 지원하지 않는다.
+- **비용:** M1 Ultra 64GB에서 같은 입력·시드로 잰 생성 시간은 곡 1초당 2.44초(`yue-mlx` 1.86초), 최대 메모리는 13.5GB(`yue-mlx` 11.5GB)였다. 한 곡의 측정이며 품질 우열의 근거가 아니다.
+- **한국어:** 제작사의 지원 언어 목록에 한국어가 없다. 발음은 곡마다 전사와 청취로 확인한다.
+- **라이선스:** 가중치는 CC BY-NC-SA 4.0이다. 제작사는 개인 창작자가 만든 곡의 공개·수익화를 허용하고, 회사·단체의 상업 이용에는 제작사와 m-a-p 양쪽의 허락을 요구한다.
+
 ## 라이선스와 검증 한계
 
 고정 YuE2 모델 가중치의 [CC-BY-NC 4.0](vendor/yue2/models/pinned-model/LICENSE)과 MLX 자체 코드의 [Apache-2.0](vendor/yue2/mlx/LICENSE)을 구분하고 동봉 upstream의 고지를 유지한다. 2026-10-18 확인한 공식 [MODEL_LICENSE](vendor/yue2/current/MODEL_LICENSE)에는 개인 창작자에게 responsible-use 조건을 전제로 생성물 수익화를 허용하는 추가 조항이 있다. 회사의 모델 상업 이용·가중치 재배포·제3자 권리에 같은 허락을 추론하지 않는다. 고정 파일과 현재 공식 조항의 시점·범위는 [제작 가이드](yue-prompt-guide.md#rights)에서 확인하며, HF 고정 LICENSE 자체가 변경됐다고 설명하지 않는다.

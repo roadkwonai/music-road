@@ -91,7 +91,7 @@
 | `setup:test-profile` | `directory:abs-path` | — | 기존 runtime을 읽기 전용으로 재사용하는 새 격리 프로필 준비. 대상은 존재하지 않아야 하며 기존 프로필·runtime·엔진·모델·symlink 내부는 거부. 서비스·설치·모델 복사 없음 |
 | `setup:pick-location` | — | — | 출력 폴더 선택: `--output DIR` |
 | `engines:list`, `engines:skip` | — | — | 엔진 상태/건너뛰기 |
-| `engines:install` | `id:ace/yue/yue-mlx` | — | 모델 설치. `yue`는 Windows NVIDIA, `yue-mlx`는 Apple Silicon용 |
+| `engines:install` | `id:ace/yue/yue-mlx/yue-ftw` | — | 모델 설치. `yue`는 Windows NVIDIA, `yue-mlx`와 `yue-ftw`는 Apple Silicon용. `yue-ftw`는 `yue-mlx`가 먼저 설치되어 있어야 함 |
 | `system:stats` | — | — | RAM·GPU 메모리·생성 상태 |
 | `projects:list` | — | — | 프로젝트 목록 |
 | `projects:select`, `projects:create` | `name:path` | — | 프로젝트 선택/생성 |
@@ -228,11 +228,11 @@
 
 필드별 실제 효과·우선순위·엔진 차이와 복사 가능한 JSON은 [음악 생성 옵션](music-options.md), 장르별 요청은 [프롬프트 모음](genre-prompts.md)을 참고한다.
 
-`title:str≤200`, `style:str≤2000`, `lyrics:str≤20000`, `engine:ace/yue/yue-mlx`(기본 `ace`), `count:int 1..8`, `instrumental:bool`, `soundEffect:bool`, `targetSeconds:num 1..600|null`, `seed:JS 안전 정수|정확한 10진 문자열|null`, `mode:song/plan`, `cot:full/melody/off`, `abc:str≤100000`, `advanced:advanced`, `parts:parts`, `coverAudio:{dir:abs-path, title:str≤200, strength:0.1..1}|null`, `recording:{path:abs-path, strength:0.1..1, targetSeconds:int 0..600}|null`, `bpm:int 40..220`.
+`title:str≤200`, `style:str≤2000`, `lyrics:str≤20000`, `engine:ace/yue/yue-mlx/yue-ftw`(기본 `ace`), `count:int 1..8`, `instrumental:bool`, `soundEffect:bool`, `targetSeconds:num 1..600|null`, `seed:JS 안전 정수|정확한 10진 문자열|null`, `mode:song/plan`, `cot:full/melody/off`, `abc:str≤100000`, `advanced:advanced`, `parts:parts`, `coverAudio:{dir:abs-path, title:str≤200, strength:0.1..1}|null`, `recording:{path:abs-path, strength:0.1..1, targetSeconds:int 0..600}|null`, `bpm:int 40..220`.
 
-`yue`는 Windows NVIDIA CUDA용, `yue-mlx`는 Apple Silicon MLX용이다. 두 경로의 설치와 제한은 [YuE2 Apple Silicon](yue-mlx.md) 및 실행본 `schema`를 따른다.
+`yue`는 Windows NVIDIA CUDA용, `yue-mlx`는 Apple Silicon MLX용이다. `yue-ftw`는 같은 MLX 실행 환경에서 커뮤니티 모델 FTW v2를 쓰며 입력 필드는 `yue-mlx`와 같다. 각 경로의 설치와 제한은 [YuE2 Apple Silicon](yue-mlx.md) 및 실행본 `schema`를 따른다.
 
-`yue:capabilities`는 `engine:yue/yue-mlx`와 선택 `transcription:{python:abs-path,modelDir:abs-path}`를 받아 엔진별 허용 단계·실효 기본값·runtime 지원 범위를 읽기 전용으로 돌려준다. 실행 환경이 없으면 전사 가능 여부만 `available:false`로 알리며 설치하지 않는다.
+`yue:capabilities`는 `engine:yue/yue-mlx/yue-ftw`와 선택 `transcription:{python:abs-path,modelDir:abs-path}`를 받아 엔진별 허용 단계·실효 기본값·runtime 지원 범위를 읽기 전용으로 돌려준다. 실행 환경이 없으면 전사 가능 여부만 `available:false`로 알리며 설치하지 않는다.
 
 `style` 또는 `parts.genre`는 스타일 설명에 쓴다. 효과음은 ACE에서만 가능하며 가사·악보·커버·녹음·계획 모드와 함께 쓸 수 없다. 커버와 녹음도 ACE만 가능하다. 유효성 검사는 스키마 다음에 생성 규칙을 추가로 적용한다.
 
@@ -340,7 +340,7 @@ CLI 제어 요청은 Unix 소켓 또는 named pipe를 사용한다. 영상 렌�
 | 명령 | 입력 | 실행 계약 |
 | --- | --- | --- |
 | `song:prepare` | `song:generate`와 같은 JSON | 서비스·생성 없이 `valid`, `errors`, 최종 `requests`, 원문 변경, `effective`, `nativeRequest` 반환. YuE 계열은 공식 가이드 점검 `officialGuide`(`checks[]`의 `pass`·`advice`·`not-applicable`, 입력을 바꾸거나 막지 않음)도 반환. context는 실제 tokenizer 확인 전 상태 |
-| `yue:capabilities` | 선택 `engine:yue/yue-mlx`, `transcription:{python,modelDir}` | 공개 지원과 파일 탐지/전사 가용성을 구분. 모델·전사 환경 다운로드 없음 |
+| `yue:capabilities` | 선택 `engine:yue/yue-mlx/yue-ftw`, `transcription:{python,modelDir}` | 공개 지원과 파일 탐지/전사 가용성을 구분. 모델·전사 환경 다운로드 없음 |
 | `song:replay` | 실제 `dir`, `stage:plan/synthesize/decode`, 선택 `title`, `advanced`, `runtime` | 원본을 보존한 새 queue job. `jobId`를 `job:wait`으로 확인. 현재 MLX만 지원 |
 | `score:inspect` | `text` 또는 절대 `file` 정확히 하나 | 공식 native ABC의 선율·화성·시간격자 검사. Python 필요, 엔진은 불필요 |
 | `score:compare` | `source:{text/file}`, `candidate:{text/file}`, 선택 `invariants:{melody,harmony,form,allowTempoChange}` | 기본 선율·형식·템포 보존, 화성 변경 허용. 음질 검사 아님 |

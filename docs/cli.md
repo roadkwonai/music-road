@@ -204,7 +204,7 @@ node cli/road-music.js job:wait --events --json '{"jobId":"JOB_ID","timeoutMs":3
 
 | 필드 | 제약 |
 | --- | --- |
-| `engine` | `ace`(기본), Windows NVIDIA용 `yue`, Apple Silicon용 `yue-mlx`. `engines:list` 결과를 먼저 따른다. |
+| `engine` | `ace`(기본), Windows NVIDIA용 `yue`, Apple Silicon용 `yue-mlx`와 커뮤니티 모델 `yue-ftw`. `engines:list` 결과를 먼저 따른다. |
 | `style` / `parts.genre` | 스타일 설명에 쓰는 문자열이며 각 최대 2,000자다. |
 | `parts.instruments` | 최대 3개이며 [레퍼런스의 악기 목록](cli-reference.md#parts)을 따른다. |
 | `bpm` | 최상위 또는 `parts.bpm`, 정수 40–220. 최상위 값은 `parts.bpm`으로 합쳐진다. |

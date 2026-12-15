@@ -41,6 +41,7 @@ const MLX_YUE_COMMIT = 'c5b5a8190f78c74aa671a4caa19dae8b8e04b3d8'
 const MLX_YUE_URL = `https://github.com/vanch007/mlx-Yue/archive/${MLX_YUE_COMMIT}.zip`
 const YUE2_MODEL_REVISION = '1a96eca688d6ae5d7f0feb88573fec89920fcd19'
 const YUE2_VAE_REVISION = '95535e72a97bc0f09b8ada125d26b4009428c0e8'
+const YUE_FTW_REVISION = '989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59'
 
 let win = null
 let worker = null
@@ -150,7 +151,10 @@ const paths = () => {
     yueMlxSrc: path.join(dataDir, 'engines', 'yue-mlx', 'src'),
     yueMlxManifest: path.join(dataDir, 'engines', 'yue-mlx', 'paths.json'),
     yueMlxWorker: unpacked(path.join(__dirname, '..', 'python', 'yue_mlx_worker.py')),
-    yueMlxSetup: unpacked(path.join(__dirname, '..', 'python', 'yue_mlx_setup.py'))
+    yueMlxSetup: unpacked(path.join(__dirname, '..', 'python', 'yue_mlx_setup.py')),
+    yueFtwRoot: path.join(dataDir, 'engines', 'yue-ftw'),
+    yueFtwManifest: path.join(dataDir, 'engines', 'yue-ftw', 'paths.json'),
+    yueFtwSetup: unpacked(path.join(__dirname, '..', 'python', 'yue_ftw_setup.py'))
   }
 }
 
@@ -636,6 +640,19 @@ const ENGINES = {
     steps: [['gpu', 'Apple Silicon 메모리 확인'], ['uv', '설치 도구 준비'], ['python', '파이썬 준비'],
       ['source', 'MLX YuE2 받기'], ['deps', 'AI 실행 환경 설치'], ['models', '원본 모델 다운로드·MLX 변환 (약 8GB 다운로드)'], ['verify', '엔진 점검']]
   },
+  'yue-ftw': {
+    id: 'yue-ftw',
+    name: 'YuE2 FTW v2 (Apple Silicon)',
+    tagline: 'YuE2를 38층으로 키운 커뮤니티 모델(Ruach Studio)입니다. 악보 기능과 설정은 YuE2와 같고, 생성은 약 1.3배 느립니다. 한국어는 정식 지원 언어가 아닙니다. 모델은 CC-BY-NC-SA 4.0입니다.',
+    downloadGb: 10,
+    needGb: 25,
+    minVramGb: 64,
+    floorVramGb: 32,
+    minCompute: null,
+    supported: 'YuE2 (Apple Silicon)가 설치된 Apple Silicon(M1 이상) 맥, 메모리 32GB 이상 (64GB 이상 권장)',
+    unsupported: '인텔 맥, 메모리 32GB 미만 맥, Windows·Linux',
+    steps: [['gpu', 'Apple Silicon 메모리와 YuE2 확인'], ['models', '원본 모델 다운로드·MLX 변환 (약 9.3GB 다운로드)'], ['verify', '엔진 점검']]
+  },
   ace: {
     id: 'ace',
     name: 'ACE-Step 1.5',
@@ -658,6 +675,7 @@ function canonicalEngineId (value) {
   if (typeof value !== 'string') return null
   if (Object.prototype.hasOwnProperty.call(ENGINES, value)) return value
   if (/^ace-step|^ace$/i.test(value)) return 'ace'
+  if (/ftw/i.test(value)) return 'yue-ftw'
   if (/yue2.*(mlx|apple)/i.test(value)) return 'yue-mlx'
   if (/^yue2?$/i.test(value)) return 'yue'
   return null
@@ -716,6 +734,7 @@ async function engineInstalled (id) {
   const settings = await readSettings()
   if (id === 'yue') return Boolean(settings.setupDone) && await exists(p.python) && Boolean(findYueModels())
   if (id === 'yue-mlx') return yueMlxInstalled(p)
+  if (id === 'yue-ftw') return yueFtwInstalled(p)
   if (id === 'ace') {
     return Boolean(settings.aceInstalled) && await exists(p.acePython) &&
       await exists(path.join(p.aceSrc, 'checkpoints', 'acestep-v15-turbo', 'model.safetensors'))
@@ -745,6 +764,22 @@ function yueMlxManifest (p = paths()) {
   } catch { return null }
 }
 
+function yueFtwManifest (p = paths()) {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(p.yueFtwManifest, 'utf8'))
+    const source = manifest && manifest.source
+    return manifest && manifest.schema === 1 && source && source.runtimeCommit === MLX_YUE_COMMIT && source.modelRevision === YUE_FTW_REVISION &&
+      path.resolve(manifest.model) === path.join(path.resolve(p.yueFtwRoot), 'models') ? manifest : null
+  } catch { return null }
+}
+
+async function yueFtwInstalled (p = paths()) {
+  const manifest = yueFtwManifest(p)
+  if (!manifest || !await yueMlxInstalled(p)) return false
+  const files = ['conversion.json', 'config.json', 'ar-8bit.safetensors', 'ar-bf16.safetensors', 'nar-bf16.safetensors', 'qwen.tiktoken']
+  return (await Promise.all(files.map((name) => exists(path.join(manifest.model, name))))).every(Boolean)
+}
+
 // Checked before the first byte is downloaded: finding out about a full disk or an
 // unsupported card after 11GB is a terrible first impression.
 async function engineCheck (id) {
@@ -759,13 +794,17 @@ async function engineCheck (id) {
   const freeGb = worst === -1 ? null : spaces[worst]
   const problems = []
   const warnings = []
-  if (id === 'yue-mlx' && (!MAC || process.arch !== 'arm64')) {
-    problems.push('YuE2 (Apple Silicon)는 Apple Silicon 맥에서만 사용할 수 있습니다.')
-  } else if (id === 'yue-mlx') {
+  const mlx = ['yue-mlx', 'yue-ftw'].includes(id)
+  if (mlx && (!MAC || process.arch !== 'arm64')) {
+    problems.push(`${engine.name}는 Apple Silicon 맥에서만 사용할 수 있습니다.`)
+  } else if (mlx) {
     const minimum = /\bM5\b/i.test(gpu.name || '') ? '26.2' : '14.2'
     const version = await macOSProductVersion()
     if (!version || !versionAtLeast(version, minimum)) {
-      problems.push(`YuE2 (Apple Silicon)는 macOS ${minimum} 이상이 필요합니다.${version ? ` 현재 버전은 ${version}입니다.` : ''}`)
+      problems.push(`${engine.name}는 macOS ${minimum} 이상이 필요합니다.${version ? ` 현재 버전은 ${version}입니다.` : ''}`)
+    }
+    if (id === 'yue-ftw' && !await yueMlxInstalled(p)) {
+      problems.push('YuE2 FTW v2는 YuE2 (Apple Silicon)의 실행 환경을 함께 씁니다. YuE2 (Apple Silicon)를 먼저 설치해 주세요.')
     }
   } else if (!gpu.ok && MAC) {
     problems.push('이 맥에서는 AI 엔진을 쓸 수 없습니다. Apple Silicon(M1 이상) 맥이 필요합니다.')
@@ -814,7 +853,7 @@ async function engineCheck (id) {
 
 function setupSkipReason (id) {
   if (MAC && id === 'yue') return 'YuE2 (Windows NVIDIA)는 macOS에서 지원하지 않습니다. Apple Silicon에서는 YuE2 (Apple Silicon)를 선택해 주세요.'
-  if (!MAC && id === 'yue-mlx') return 'YuE2 (Apple Silicon)는 Apple Silicon 맥에서만 지원합니다.'
+  if (!MAC && ['yue-mlx', 'yue-ftw'].includes(id)) return `${id === 'yue-ftw' ? 'YuE2 FTW v2' : 'YuE2'} (Apple Silicon)는 Apple Silicon 맥에서만 지원합니다.`
   return null
 }
 
@@ -1081,6 +1120,35 @@ async function runAceSetup () {
   return { ok: true, gpu: check.gpu }
 }
 
+// Relays a setup script's JSONL events to the engine screen and settles with its exit.
+function watchSetupScript (child, name) {
+  return new Promise((resolve, reject) => {
+    let err = ''
+    let buffer = ''
+    const onLine = (line) => {
+      try {
+        const event = JSON.parse(line)
+        if (event.type === 'progress') send('setup:progress', { step: event.step || 'models', got: event.bytes || event.got, total: event.total })
+        else if (event.type === 'step') send('setup:step', { step: event.step, status: event.status || 'run', detail: event.detail })
+        else if (event.type === 'error') err += event.message || ''
+        else if (event.message) setupLog(event.message)
+      } catch { setupLog(line) }
+    }
+    child.stdout.on('data', (d) => {
+      buffer += String(d)
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop()
+      lines.filter(Boolean).forEach(onLine)
+    })
+    child.stderr.on('data', (d) => { err += d })
+    child.on('error', reject)
+    child.on('close', (code) => {
+      if (buffer.trim()) onLine(buffer)
+      code === 0 ? resolve() : reject(new Error(err.slice(-2000) || `${name} 설치 실패 (${code})`))
+    })
+  })
+}
+
 async function runYueMlxSetup () {
   const p = paths()
   const check = await engineCheck('yue-mlx')
@@ -1121,39 +1189,29 @@ async function runYueMlxSetup () {
   // The script owns model download, conversion and doctor verification. It writes
   // paths.json only after every check passes.
   send('setup:step', { step: 'models', status: 'run' })
-  await new Promise((resolve, reject) => {
-    const child = spawn(p.yueMlxPython, ['-u', p.yueMlxSetup, p.yueMlxRoot], {
-      env: { ...process.env, ROADMUSIC_YUE_MLX_ROOT: p.yueMlxRoot, HF_HOME: path.join(p.yueMlxRoot, 'hf-cache'),
-        PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }, windowsHide: true
-    })
-    let err = ''
-    let buffer = ''
-    const onLine = (line) => {
-      try {
-        const event = JSON.parse(line)
-        if (event.type === 'progress') send('setup:progress', { step: event.step || 'models', got: event.bytes || event.got, total: event.total })
-        else if (event.type === 'step') send('setup:step', { step: event.step, status: event.status || 'run', detail: event.detail })
-        else if (event.type === 'error') err += event.message || ''
-        else if (event.message) setupLog(event.message)
-      } catch { setupLog(line) }
-    }
-    child.stdout.on('data', (d) => {
-      buffer += String(d)
-      const lines = buffer.split(/\r?\n/)
-      buffer = lines.pop()
-      lines.filter(Boolean).forEach(onLine)
-    })
-    child.stderr.on('data', (d) => { err += d })
-    child.on('error', reject)
-    child.on('close', (code) => {
-      if (buffer.trim()) onLine(buffer)
-      code === 0 ? resolve() : reject(new Error(err.slice(-2000) || `YuE2 (Apple Silicon) 설치 실패 (${code})`))
-    })
-  })
+  await watchSetupScript(spawn(p.yueMlxPython, ['-u', p.yueMlxSetup, p.yueMlxRoot], {
+    env: { ...process.env, ROADMUSIC_YUE_MLX_ROOT: p.yueMlxRoot, HF_HOME: path.join(p.yueMlxRoot, 'hf-cache'),
+      PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }, windowsHide: true
+  }), 'YuE2 (Apple Silicon)')
   if (!await yueMlxInstalled(p)) throw new Error('YuE2 (Apple Silicon) 설치 확인 파일 또는 변환된 모델을 찾지 못했습니다.')
   send('setup:step', { step: 'verify', status: 'done' })
   await writeSettings({ yueMlxInstalled: true, yueMlxInstalledAt: new Date().toISOString() })
   log('yue mlx installed', p.yueMlxRoot)
+  return { ok: true, gpu: check.gpu }
+}
+
+// FTW v2 shares YuE2's MLX runtime, environment and decoder; only its weights are its own.
+async function runYueFtwSetup () {
+  const p = paths()
+  const check = await engineCheck('yue-ftw')
+  if (!check.ok) throw new Error(check.problems.join('\n'))
+  send('setup:step', { step: 'gpu', status: 'done', detail: `${check.gpu.name} (${check.gpu.vramGb}GB)` })
+  await watchSetupScript(spawn(p.yueMlxPython, ['-u', p.yueFtwSetup, p.yueFtwRoot, p.yueMlxRoot], {
+    env: { ...process.env, HF_HOME: path.join(p.yueFtwRoot, 'hf-cache'), PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }, windowsHide: true
+  }), ENGINES['yue-ftw'].name)
+  if (!await yueFtwInstalled(p)) throw new Error('YuE2 FTW v2 설치 확인 파일 또는 변환된 모델을 찾지 못했습니다.')
+  await writeSettings({ yueFtwInstalled: true, yueFtwInstalledAt: new Date().toISOString() })
+  log('yue ftw installed', p.yueFtwRoot)
   return { ok: true, gpu: check.gpu }
 }
 
@@ -1254,6 +1312,11 @@ function startWorker (engine = 'yue') {
       ? { python: p.yueMlxPython, script: p.yueMlxWorker, cwd: p.yueMlxSrc,
           env: { ROADMUSIC_YUE_MLX_ROOT: p.yueMlxRoot, ROADMUSIC_YUE_MLX_MODELS: (yueMlxManifest(p) || {}).model || p.yueMlxModels,
             ROADMUSIC_YUE_MLX_VAE: (yueMlxManifest(p) || {}).vae || p.yueMlxVae, HF_HOME: path.join(p.yueMlxRoot, 'hf-cache'), HF_HUB_OFFLINE: '1' } }
+      : engine === 'yue-ftw'
+        ? { python: p.yueMlxPython, script: p.yueMlxWorker, cwd: p.yueMlxSrc,
+            env: { ROADMUSIC_YUE_MLX_ROOT: p.yueMlxRoot, ROADMUSIC_YUE_MLX_VARIANT: 'ftw', ROADMUSIC_YUE_MLX_MANIFEST: p.yueFtwManifest,
+              ROADMUSIC_YUE_MLX_MODELS: (yueFtwManifest(p) || {}).model || path.join(p.yueFtwRoot, 'models'),
+              ROADMUSIC_YUE_MLX_VAE: (yueMlxManifest(p) || {}).vae || p.yueMlxVae, HF_HOME: path.join(p.yueMlxRoot, 'hf-cache'), HF_HUB_OFFLINE: '1' } }
     : { python: p.python, script: p.worker, cwd: undefined, env: { HF_HOME: hfHome, ...(safe ? { ROADMUSIC_FAST: '0' } : {}) } }
   log('starting worker', engine, spec.python, spec.script, safe ? '(safe mode)' : '')
   const child = spawn(spec.python, ['-u', spec.script], {
@@ -2027,7 +2090,8 @@ ipcMain.handle('app:state', async () => {
   // The YuE2 install is there but its model files are not: the engine screen offers "다시 받기".
   const repair = {
     yue: Boolean(settings.setupDone) && !engines.yue && fs.existsSync(paths().python) && !findYueModels(),
-    'yue-mlx': Boolean(settings.yueMlxInstalled) && !engines['yue-mlx'] && fs.existsSync(paths().yueMlxPython)
+    'yue-mlx': Boolean(settings.yueMlxInstalled) && !engines['yue-mlx'] && fs.existsSync(paths().yueMlxPython),
+    'yue-ftw': Boolean(settings.yueFtwInstalled) && !engines['yue-ftw']
   }
   // The app opens once an engine is in — or once the person chose to go without one
   // (video studio, imports and playback need no engine).
@@ -2049,7 +2113,7 @@ ipcMain.handle('app:capabilities', async () => ({ ...buildCapabilities({
   busy: updateBusy(),
   supportedEngines: await Promise.all(Object.keys(ENGINES).map(async id => ({
     id, installed: await engineInstalled(id), check: await engineCheck(id),
-    platformSupported: !(MAC && process.arch !== 'arm64' && ['ace', 'yue-mlx'].includes(id)),
+    platformSupported: !(MAC && process.arch !== 'arm64' && ['ace', 'yue-mlx', 'yue-ftw'].includes(id)),
     reason: 'Apple Silicon 맥이 필요합니다.'
   })))
 }),
@@ -2084,6 +2148,7 @@ ipcMain.handle('engines:list', async () => Promise.all(Object.values(ENGINES).ma
   // Installed once, but the model files are gone: offer to fetch them again.
   repair: engine.id === 'yue' ? Boolean(settingsSync().setupDone) && fs.existsSync(paths().python) && !findYueModels()
     : engine.id === 'yue-mlx' ? Boolean(settingsSync().yueMlxInstalled) && !await yueMlxInstalled()
+    : engine.id === 'yue-ftw' ? Boolean(settingsSync().yueFtwInstalled) && !await yueFtwInstalled()
       : false,
   check: await engineCheck(engine.id)
 }))))
@@ -2106,7 +2171,7 @@ ipcMain.handle('engines:install', async (_e, id) => {
   installing = id
   setupRunning += 1
   try {
-    const result = id === 'ace' ? await runAceSetup() : id === 'yue-mlx' ? await runYueMlxSetup() : await runSetup()
+    const result = id === 'ace' ? await runAceSetup() : id === 'yue-mlx' ? await runYueMlxSetup() : id === 'yue-ftw' ? await runYueFtwSetup() : await runSetup()
     log('engine installed', id)
     return result
   } catch (error) {
@@ -2404,8 +2469,8 @@ async function startGeneration (payload) {
       message: modelsGone ? YUE_MODELS_MISSING
         : `${ENGINES[engine].name} 엔진이 설치되어 있지 않습니다. "AI 엔진"에서 설치해 주세요.` }
   }
-  if (engine === 'yue-mlx' && payload.runtime && payload.runtime.precision) {
-    const manifest = yueMlxManifest()
+  if (['yue-mlx', 'yue-ftw'].includes(engine) && payload.runtime && payload.runtime.precision) {
+    const manifest = engine === 'yue-ftw' ? yueFtwManifest() : yueMlxManifest()
     const file = manifest && path.join(manifest.model, `ar-${payload.runtime.precision}.safetensors`)
     if (!file || !fs.existsSync(file)) return { ok: false, code: 'RUNTIME_UNAVAILABLE', message: '선택한 정밀도의 모델이 설치되어 있지 않습니다. 자동 변환·다운로드하지 않습니다.' }
   }
@@ -2633,7 +2698,7 @@ ipcMain.handle('song:replay', async (_e, input) => {
     if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return { ok: false, message: '현재 곡 목록의 실제 원본 폴더가 필요합니다.' }
     const meta = JSON.parse(await fsp.readFile(path.join(dir, 'meta.json'), 'utf8'))
     const engine = canonicalEngineId(meta.engineId) || canonicalEngineId(meta.engine)
-    if (engine !== 'yue-mlx') return { ok: false, message: '정확한 단계 재사용은 현재 YuE2 Apple Silicon의 검증된 artifact에서 지원합니다.' }
+    if (!['yue-mlx', 'yue-ftw'].includes(engine)) return { ok: false, message: '정확한 단계 재사용은 현재 YuE2 Apple Silicon의 검증된 artifact에서 지원합니다.' }
     const attempt = meta.attempt ? await fsp.realpath(meta.attempt) : path.join(dir, 'yue-mlx')
     const location = path.relative(dir, attempt)
     if (!location || location === '..' || location.startsWith(`..${path.sep}`) || path.isAbsolute(location)) return { ok: false, message: '원본 곡 안의 단계 자료가 필요합니다.' }

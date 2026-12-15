@@ -4,6 +4,7 @@ function platformReason (platform, id) {
   if (id === 'yue' && platform === 'darwin') return 'YuE2 (Windows NVIDIA)는 macOS에서 지원하지 않습니다. Apple Silicon에서는 YuE2 (Apple Silicon)를 선택해 주세요.'
   if (id === 'yue' && platform !== 'win32') return 'YuE2 (Windows NVIDIA)는 Windows NVIDIA에서만 지원합니다.'
   if (id === 'yue-mlx' && platform !== 'darwin') return 'YuE2 (Apple Silicon)는 Apple Silicon 맥에서만 지원합니다.'
+  if (id === 'yue-ftw' && platform !== 'darwin') return 'YuE2 FTW v2 (Apple Silicon)는 Apple Silicon 맥에서만 지원합니다.'
   return null
 }
 

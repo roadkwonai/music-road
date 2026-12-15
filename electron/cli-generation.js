@@ -40,7 +40,7 @@ function preparePreview (input) {
       : engine === 'ace' ? (input.seed + index) % (2 ** 31)
         : Number.isSafeInteger(input.seed + index) ? input.seed + index : String(BigInt(input.seed) + BigInt(index)) }))
   const effective = engine === 'ace' ? { advanced: {}, runtime: {} }
-    : { advanced: effectiveAdvanced(advanced, input.cot || 'full'), runtime: engine === 'yue-mlx' ? { ...runtimeDefaults, ...(input.runtime || {}) } : {} }
+    : { advanced: effectiveAdvanced(advanced, input.cot || 'full'), runtime: ['yue-mlx', 'yue-ftw'].includes(engine) ? { ...runtimeDefaults, ...(input.runtime || {}) } : {} }
   const fieldNames = { topP: 'top_p', topK: 'top_k', repetitionPenalty: 'repetition_penalty', penaltyWindow: 'penalty_window', minTokens: 'min_tokens', maxTokens: 'max_tokens', temperature: 'temperature' }
   const nativeRequest = engine === 'ace' ? { caption: style, lyrics } : {
     style, lyrics, cot: input.cot || 'full', seed: requests[0].seed,

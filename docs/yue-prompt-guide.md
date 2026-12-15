@@ -30,6 +30,7 @@ YuE 계열의 가사·스타일·생성 입력을 준비할 때 읽는다. **기
 | ACE | [ACE 가이드](ace-prompt-guide.md)와 해당 공식 원문 | YuE의 `cot`, ABC 계획·렌더를 ACE 기능으로 안내하지 않음 |
 | `yue` | 공식 YuE2 `yue2-v0.1.6`, Windows NVIDIA용 Road Music 워커 | 초기 YuE-v1의 7B/1B 단계·`run_n_segments`·오디오 ICL 옵션 |
 | `yue-mlx` | 공식 YuE2 가중치를 사용하는 [커뮤니티 MLX 포트](vendor/yue2/mlx/docs/usage.md), [Apple Silicon 운영 안내](yue-mlx.md) | 공식 CUDA 요구 사항·CLI 이름·속도·메모리 수치를 Mac에 그대로 적용하지 않음 |
+| `yue-ftw` | `yue-mlx`와 같은 실행 환경·입력 계약을 쓰는 [커뮤니티 확장 모델 FTW v2](yue-mlx.md#ftw). 공식 YuE2 입력 규칙과 `officialGuide` 점검을 그대로 적용 | 공식 m-a-p 모델로 표기하거나 제작사 권장 설정(CFG 분리·전용 디코더)을 현재 CLI 지원으로 안내하지 않음 |
 | 초기 YuE-v1 | [별도 보관본](vendor/yue2/legacy/README.md), 명시적으로 이 세대를 조사할 때만 | 현재 Road Music `yue`가 v1을 실행한다고 가정하지 않음 |
 
 실행 코드의 공식 태그는 `yue2-v0.1.6`, MLX 커밋은 `c5b5a8190f78c74aa671a4caa19dae8b8e04b3d8`, 모델/VAE 리비전은 [보관본](vendor/yue2/README.md)에 기록했다. 공식 저장소의 현재 main은 YuE2이고 원래 YuE는 `YuE-v1`로 분리돼 있다. 고정판 이후 문서·연주곡 스킬·라이선스 변화는 [현재 자료](vendor/yue2/current/README.md)로 구분하며, 실행 기능이 자동으로 추가됐다고 판단하지 않는다.

@@ -82,7 +82,7 @@ CCM도 위의 같은 공개 필드로 구성한다. [CCM 세부 옵션](ccm-prom
 | 옵션 | 허용값·범위 | 사용할 때 |
 | --- | --- | --- |
 | `title` | 최대 200자 | 결과를 구분할 제목. 비교 후보는 A·B 등 접미사가 붙는다 |
-| `engine` | `ace` 기본, Windows NVIDIA용 `yue`, Apple Silicon용 `yue-mlx` | 설치 상태 우선. 두 YuE2 경로의 런타임은 다르다 |
+| `engine` | `ace` 기본, Windows NVIDIA용 `yue`, Apple Silicon용 `yue-mlx`와 [FTW v2](yue-mlx.md#ftw) `yue-ftw` | 설치 상태 우선. 각 YuE2 경로의 런타임은 다르다 |
 | `style` | CLI 최대 2,000자 | ACE는 조합된 최종 caption의 앞 512자만 전달 |
 | `lyrics` | CLI 최대 20,000자 | 보컬곡의 실제 가사. ACE는 정리 후 앞 4,096자만 전달 |
 | `targetSeconds` | ACE 1~600, YuE2 20~360, 또는 `null` | `yue-mlx`는 유효 범위만 검사하고 모델 생성 길이에 직접 전달하지 않는다. 자연 EOS의 실제 길이를 기록·보고한다 |

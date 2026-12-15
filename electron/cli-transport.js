@@ -85,7 +85,7 @@ function createBridge ({ ipcMain, dialog, userData, runtime = {} }) {
   const activeOutputs = new Set()
   const rendererContextChannels = new Set(['video:start', 'song:save-srt', 'video:save-settings'])
   const blockedDuringRenderer = new Set(['app:set-language', 'projects:select', 'projects:create', 'projects:rename',
-    'songs:import', 'songs:reorder', 'songs:hide', 'songs:compact', 'song:rename', 'song:lyrics', 'song:replace', 'song:restore', 'song:delete',
+    'songs:import', 'songs:reorder', 'songs:hide', 'songs:compact', 'songs:clean', 'song:rename', 'song:lyrics', 'song:replace', 'song:restore', 'song:delete',
     'song:background', 'song:background-clear', 'settings:move-models', 'settings:move-songs', 'video:save-settings'])
   const invalidateResults = new Set(['song:rename', 'song:lyrics', 'song:replace', 'song:restore', 'song:delete', 'projects:rename', 'settings:move-songs'])
   const serializeMutation = execute => {

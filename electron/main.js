@@ -17,6 +17,7 @@ const midiTools = require('./midi')
 const videoTools = require('./video')
 const promptKnowledge = require('./prompt-knowledge')
 const libraryMedia = require('./library-media')
+const songClean = require('./song-clean')
 const songMetadata = require('./song-metadata')
 const songDelivery = require('./song-delivery')
 const productionHistory = require('./production-history')
@@ -3403,6 +3404,38 @@ ipcMain.handle('songs:compact', async () => {
   }
   log('compact', { converted, savedBytes, failures })
   return { ok: true, converted, savedGb: Math.round(savedBytes / 1024 ** 3 * 100) / 100, failures }
+  } finally {
+    activeWork -= 1
+  }
+})
+
+// Cleaning around the songs named final: the preview is kept here and runs once, so what is deleted
+// is what was shown.
+let songCleanPlan = null
+ipcMain.handle('songs:clean-preview', async (_e, input = {}) => {
+  if (updateBusy()) return { ok: false, message: '다른 작업이 끝난 뒤에 정리해 주세요.' }
+  const plan = await songClean.buildPlan({ ...input, songsDir: await ensureSongsDir() })
+  songCleanPlan = plan
+  const { root, keep, items, ...shown } = plan
+  return { ok: true, ...shown, ...(keep.length ? {} : { message: '확정한 최종본이 없어 지울 항목이 없습니다. 최종본 폴더를 keep에 넣어 다시 확인해 주세요.' }), keep: keep.map(({ signature, ...song }) => song), items: items.map(({ signature, after, ...item }) => item) }
+})
+ipcMain.handle('songs:clean', async (_e, planId) => {
+  if (updateBusy()) return { ok: false, message: '다른 작업이 끝난 뒤에 정리해 주세요.' }
+  const plan = songCleanPlan
+  if (!plan || plan.planId !== planId) return { ok: false, code: 'PLAN_EXPIRED', message: '이 정리 계획은 더 쓸 수 없습니다. songs:clean-preview로 다시 확인해 주세요.' }
+  songCleanPlan = null
+  activeWork += 1
+  try {
+    const result = await songClean.executePlan(plan, { onSongRemoved: async (dir) => {
+      failed.splice(0, failed.length, ...failed.filter((item) => item.outDir !== dir))
+      await dropSongLifecycle(dir)
+    } })
+    sendQueue()
+    log('songs cleaned', { freedBytes: result.freedBytes, removed: result.removed.map((item) => item.path), skipped: result.skipped })
+    return { ok: true, ...result }
+  } catch (error) {
+    if (error.code !== 'PLAN_EXPIRED') throw error
+    return { ok: false, code: error.code, message: error.message }
   } finally {
     activeWork -= 1
   }

@@ -196,6 +196,8 @@
 | `songs:reorder` | `folders:path[]` | — | 프로젝트 내 순서 |
 | `songs:hide` | `folder:path` | `hide:bool` | 생략 시 숨김 |
 | `songs:compact` † | — | — | 라이브러리 정리 |
+| `songs:clean-preview` | 선택 `keep:abs-path[]`, `project:str` | — | `keep`에 넣은 확정 최종본에 대해서만 지울 항목 `items[]`(`kind`·`reason`·`path`·`bytes`), 합계 `bytes`, 최종본에 남는 파일 `keep[].remains`, 남기는 항목 `skipped[]`와 일회용 `planId` 반환. `keep`이 없으면 지울 항목 없이 `takeGroups[]`만 반환. 아무것도 지우지 않음 |
+| `songs:clean` | `planId:str` | `--confirm` 필수 | 확인한 계획을 한 번 실행해 **영구 삭제**. 최종본의 음원·가사·악보는 지우지 않음. 미리보기 뒤 바뀐 파일은 `skipped[]`로 남기고, 최종본이 바뀌었으면 전체를 `PLAN_EXPIRED`로 거부 |
 | `song:generate` | — | 아래 표 | 작업 시작; `--wait` 가능 |
 | `song:prepare` | — | `song:generate`와 같은 생성 입력 | 서비스·모델 설치·생성 없이 정리된 입력, 변경 notes, 실효 옵션과 원생 요청을 검수 |
 | `song:resume` | `dir:path` | — | 작업 시작; `--wait` 가능 |

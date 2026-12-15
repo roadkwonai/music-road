@@ -23,6 +23,22 @@ node cli/road-music.js engines:list
 node cli/road-music.js schema --json '{"command":"engines:install"}'
 ```
 
+<a id="remove"></a>
+
+## 안 쓰는 엔진 제거
+
+앱에서는 `설정 · 도구 → AI 엔진`에서 해당 엔진의 **제거**를 누른다. 지울 폴더와 비워질 용량을 먼저 보여 준다. CLI에서는 `engines:list`의 `files`로 같은 내용을 확인한 뒤, 사용자가 요청한 엔진만 제거한다.
+
+```bash
+node cli/road-music.js engines:remove --confirm --json '{"id":"yue-ftw"}'
+```
+
+- 만든 곡, 설정, 다른 엔진, 공용 설치 도구(uv·Python)는 지우지 않는다. 지운 엔진으로 만든 곡도 계속 재생·편집할 수 있고, 다시 생성하려면 엔진을 다시 설치한다.
+- 곡을 만들거나 대기 중일 때, 다른 엔진을 설치·제거하는 중에는 거부한다.
+- `yue-ftw`는 `yue-mlx`의 실행 환경을 함께 쓰므로 `yue-ftw`를 먼저 제거해야 `yue-mlx`를 제거할 수 있다.
+- Windows `yue`는 실행 환경과 Hugging Face 캐시 안의 `m-a-p/YuE2-3B`·`m-a-p/YuE2-Vae`만 지운다. 이 캐시를 다른 프로그램과 함께 쓴다면 그 프로그램도 두 모델을 다시 받아야 한다.
+- 폴더가 다른 위치를 가리키는 링크이면 링크만 지운다.
+
 ## 지원 환경과 메모리
 
 | 조건 | 요구 사항 |
@@ -64,7 +80,7 @@ node cli/road-music.js job:wait --events --json '{"jobId":"반환된-jobId","tim
 `yue-ftw`는 Ruach Studio가 YuE2-3B를 28층에서 38층으로 키운 커뮤니티 모델 [YuE2-RS-FTW-4.6B v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)를 실행한다. 공식 m-a-p 모델이 아니다. 리비전 `989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59`와 파일별 SHA-256을 고정해 검증한다.
 
 - **설치:** `yue-mlx`를 먼저 설치한 뒤 `engines:install`에 `{"id":"yue-ftw"}`를 준다. 약 9.3GB를 받아 변환하고 원본은 지운다. 설치 중 25GB 여유가 필요하고, 설치 후 `engines/yue-ftw/`에 약 12GB가 남는다.
-- **공유 범위:** MLX 실행 환경과 YuE2 기본 디코더(VAE)는 `yue-mlx` 것을 같이 쓴다. `yue-mlx`를 지우면 `yue-ftw`도 쓸 수 없다. 설치된 YuE2 파일은 고치지 않으며 `python/yue_ftw_runtime.py`가 실행 중에만 층수와 체크섬 기준을 바꾼다.
+- **공유 범위:** MLX 실행 환경과 YuE2 기본 디코더(VAE)는 `yue-mlx` 것을 같이 쓴다. `yue-ftw`가 설치된 동안에는 `yue-mlx`를 [제거](#remove)할 수 없다. 설치된 YuE2 파일은 고치지 않으며 `python/yue_ftw_runtime.py`가 실행 중에만 층수와 체크섬 기준을 바꾼다.
 - **입력:** `song:generate`의 필드·기본값·`runtime`·악보 계획·`song:replay`가 `yue-mlx`와 같다. 기본 설정은 공식 YuE2 기본값이다. 제작사가 권하는 음악·가사 CFG 분리와 전용 디코더(256 chain, RS x3)는 지원하지 않는다.
 - **비용:** M1 Ultra 64GB에서 같은 입력·시드로 잰 생성 시간은 곡 1초당 2.44초(`yue-mlx` 1.86초), 최대 메모리는 13.5GB(`yue-mlx` 11.5GB)였다. 한 곡의 측정이며 품질 우열의 근거가 아니다.
 - **한국어:** 제작사의 지원 언어 목록에 한국어가 없다. 발음은 곡마다 전사와 청취로 확인한다.

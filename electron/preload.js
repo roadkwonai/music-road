@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('yue', {
   runSetup: () => ipcRenderer.invoke('setup:run'),
   engines: () => ipcRenderer.invoke('engines:list'),
   installEngine: (id) => ipcRenderer.invoke('engines:install', id),
+  removeEngine: (id) => ipcRenderer.invoke('engines:remove', id),
   skipEngines: () => ipcRenderer.invoke('engines:skip'),
   lrc: (dir) => ipcRenderer.invoke('song:lrc', dir),
   listSongs: () => ipcRenderer.invoke('songs:list'),

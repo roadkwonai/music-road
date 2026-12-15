@@ -85,6 +85,7 @@ async function profileSettings ({ source, runtime, settings, platform, env, home
   const value = {
     dataDir: runtime,
     hfHome: sourceHf,
+    sharedRuntime: true, // its engines belong to the source profile
     songsDir: path.join(source, 'Songs'),
     autoMp3: true,
     dropWav: true

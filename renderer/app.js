@@ -224,7 +224,7 @@ function buildEngineCard (engine) {
     <div class="engine-check preflight"></div>
     <ul class="steps hidden"></ul>
     <div class="bar hidden"><div class="engine-bar"></div></div>
-    <div class="engine-actions"><button class="engine-install"></button></div>`
+    <div class="engine-actions"><button class="engine-remove ghost danger hidden">제거</button><button class="engine-install"></button></div>`
   card.querySelector('h2').textContent = engine.name
   card.querySelector('.engine-status').textContent = label
   card.querySelector('.engine-tagline').textContent = engine.tagline
@@ -256,6 +256,9 @@ function buildEngineCard (engine) {
   button.textContent = engine.installed ? '다시 설치' : engine.repair ? '다시 받기' : check.ok ? '설치' : '설치할 수 없음'
   if (!check.ok) button.classList.add('blocked')
   button.onclick = () => installEngine(engine)
+  const remove = card.querySelector('.engine-remove')
+  remove.classList.toggle('hidden', !engine.files.length)
+  remove.onclick = () => removeEngine(engine)
   return card
 }
 
@@ -273,7 +276,7 @@ async function installEngine (engine) {
   card.querySelector('.steps').classList.remove('hidden')
   card.querySelector('.bar').classList.remove('hidden')
   card.querySelector('.engine-bar').style.width = '0%'
-  for (const button of document.querySelectorAll('.engine-install')) button.disabled = true
+  for (const button of document.querySelectorAll('.engine-actions button')) button.disabled = true
   $('engineClose').disabled = true
   $('setupError').classList.add('hidden')
   const result = await window.yue.installEngine(engine.id)
@@ -281,7 +284,7 @@ async function installEngine (engine) {
   $('engineClose').disabled = false
   if (!result.ok) {
     card.classList.remove('installing')
-    for (const button of document.querySelectorAll('.engine-install')) button.disabled = false
+    for (const button of document.querySelectorAll('.engine-actions button')) button.disabled = false
     if (result.blocked) return warnCannotInstall(engine, result.problems)
     $('setupError').textContent = `${engine.name} 설치에 실패했습니다.\n${result.message || ''}`
     $('setupError').classList.remove('hidden')
@@ -293,6 +296,26 @@ async function installEngine (engine) {
   localStorageSet('engine', engine.id)
   await renderEngines()
   showEngineChoice()
+}
+
+async function removeEngine (engine) {
+  if (installingEngine) return toast('다른 엔진을 설치하거나 제거하는 중입니다.')
+  const names = engine.dependents.map(engineName).join(', ')
+  if (names) return showProblem(`${names}도 ${engine.name}의 파일을 함께 씁니다.\n${names}부터 제거해 주세요.`, null, '먼저 제거할 엔진이 있습니다')
+  const size = fmtGb(engine.files.reduce((sum, file) => sum + file.bytes, 0))
+  if (!confirm(`${engine.name}을(를) 제거할까요?\n약 ${size}가 비워집니다. 만든 곡은 지우지 않습니다.\n\n지울 폴더:\n` +
+    engine.files.map((file) => `• ${file.path}`).join('\n') + `\n\n다시 쓰려면 약 ${engine.downloadGb}GB를 다시 내려받아야 합니다.`)) return
+  installingEngine = engine.id
+  $('setupError').classList.add('hidden')
+  for (const button of document.querySelectorAll('.engine-actions button')) button.disabled = true
+  engineCard(engine.id).querySelector('.engine-status').textContent = '제거하는 중…'
+  const result = await window.yue.removeEngine(engine.id)
+  installingEngine = null
+  await renderEngines()
+  showEngineChoice()
+  if (result.ok) return toast(`${engine.name}을(를) 제거했습니다. ${fmtGb(result.freedBytes)}를 비웠습니다.`, 6000)
+  $('setupError').textContent = result.message
+  $('setupError').classList.remove('hidden')
 }
 
 // Why not, and what would work — the same words the card shows, in one place.

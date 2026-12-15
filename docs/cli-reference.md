@@ -90,7 +90,8 @@
 | `setup:check`, `setup:location`, `setup:run` | — | — | 초기 설정 조회/실행. `setup:check.runtime`은 Python 3 표준 `sqlite3`를 검사하며, `setup:run`은 별도 SQLite를 설치하지 않음 |
 | `setup:test-profile` | `directory:abs-path` | — | 기존 runtime을 읽기 전용으로 재사용하는 새 격리 프로필 준비. 대상은 존재하지 않아야 하며 기존 프로필·runtime·엔진·모델·symlink 내부는 거부. 서비스·설치·모델 복사 없음 |
 | `setup:pick-location` | — | — | 출력 폴더 선택: `--output DIR` |
-| `engines:list`, `engines:skip` | — | — | 엔진 상태/건너뛰기 |
+| `engines:list`, `engines:skip` | — | — | 엔진 상태/건너뛰기. 목록의 `files[]`는 그 엔진이 쓰는 폴더 `path`와 `bytes`로, `engines:remove`가 지우는 대상과 같음. `dependents[]`는 이 엔진의 파일을 함께 써서 먼저 제거해야 하는 엔진 |
+| `engines:remove` | `id:ace/yue/yue-mlx/yue-ftw` | `--confirm` 필수 | 엔진의 실행 환경과 모델을 지우고 `removed[]`·`freedBytes`를 돌려줌. 곡·설정·공용 도구(uv·Python)는 지우지 않음. 생성·대기·설치 중이면 거부. `yue-ftw`가 남아 있으면 `yue-mlx`를 거부하고 `dependents`로 알림 |
 | `engines:install` | `id:ace/yue/yue-mlx/yue-ftw` | — | 모델 설치. `yue`는 Windows NVIDIA, `yue-mlx`와 `yue-ftw`는 Apple Silicon용. `yue-ftw`는 `yue-mlx`가 먼저 설치되어 있어야 함 |
 | `system:stats` | — | — | RAM·GPU 메모리·생성 상태 |
 | `projects:list` | — | — | 프로젝트 목록 |

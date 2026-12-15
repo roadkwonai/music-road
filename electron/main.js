@@ -1207,7 +1207,7 @@ async function runYueFtwSetup () {
   if (!check.ok) throw new Error(check.problems.join('\n'))
   send('setup:step', { step: 'gpu', status: 'done', detail: `${check.gpu.name} (${check.gpu.vramGb}GB)` })
   await watchSetupScript(spawn(p.yueMlxPython, ['-u', p.yueFtwSetup, p.yueFtwRoot, p.yueMlxRoot], {
-    env: { ...process.env, HF_HOME: path.join(p.yueFtwRoot, 'hf-cache'), PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }, windowsHide: true
+    env: { ...process.env, HF_HOME: path.join(p.yueFtwRoot, 'hf-cache'), HF_HUB_DISABLE_PROGRESS_BARS: '1', PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }, windowsHide: true
   }), ENGINES['yue-ftw'].name)
   if (!await yueFtwInstalled(p)) throw new Error('YuE2 FTW v2 설치 확인 파일 또는 변환된 모델을 찾지 못했습니다.')
   await writeSettings({ yueFtwInstalled: true, yueFtwInstalledAt: new Date().toISOString() })
@@ -1782,7 +1782,7 @@ async function dropSongLifecycle (dir) {
     // The song is already in the system Trash. Retaining its SQLite rows is safer
     // than deleting evidence for a file the OS could still restore.
     log('production history removal failed', dir, error.message)
-    send('storage:tracking-warning', { message: `곡은 휴지통으로 옮겼지만 저장공간 연결 정리가 끝나지 않았습니다: ${error.message}` })
+    send('storage:tracking-warning', { message: `곡은 지웠지만 저장공간 연결 정리가 끝나지 않았습니다: ${error.message}` })
     return { recorded: false, error: error.message }
   }
 }
@@ -2091,7 +2091,7 @@ ipcMain.handle('app:state', async () => {
   const repair = {
     yue: Boolean(settings.setupDone) && !engines.yue && fs.existsSync(paths().python) && !findYueModels(),
     'yue-mlx': Boolean(settings.yueMlxInstalled) && !engines['yue-mlx'] && fs.existsSync(paths().yueMlxPython),
-    'yue-ftw': Boolean(settings.yueFtwInstalled) && !engines['yue-ftw']
+    'yue-ftw': Boolean(settings.yueFtwInstalled) && !engines['yue-ftw'] && engines['yue-mlx']
   }
   // The app opens once an engine is in — or once the person chose to go without one
   // (video studio, imports and playback need no engine).
@@ -2145,15 +2145,98 @@ ipcMain.handle('engines:list', async () => Promise.all(Object.values(ENGINES).ma
   unsupported: engine.unsupported,
   steps: engine.steps,
   installed: await engineInstalled(engine.id),
+  files: await engineFiles(engine.id),
+  dependents: await engineDependents(engine.id),
   // Installed once, but the model files are gone: offer to fetch them again.
   repair: engine.id === 'yue' ? Boolean(settingsSync().setupDone) && fs.existsSync(paths().python) && !findYueModels()
     : engine.id === 'yue-mlx' ? Boolean(settingsSync().yueMlxInstalled) && !await yueMlxInstalled()
-    : engine.id === 'yue-ftw' ? Boolean(settingsSync().yueFtwInstalled) && !await yueFtwInstalled()
+    : engine.id === 'yue-ftw' ? Boolean(settingsSync().yueFtwInstalled) && !await yueFtwInstalled() && await yueMlxInstalled()
       : false,
   check: await engineCheck(engine.id)
 }))))
 
+// What an engine occupies on disk, and so exactly what removing it deletes. Songs and
+// settings live elsewhere; uv and its Python are shared by every engine and stay.
+async function engineFiles (id) {
+  const p = paths()
+  const targets = { ace: [p.aceRoot], 'yue-mlx': [p.yueMlxRoot], 'yue-ftw': [p.yueFtwRoot] }[id] || []
+  if (id === 'yue' && (settingsSync().setupDone || await exists(path.join(p.runtime, 'venv')))) {
+    const home = findYueModels()
+    targets.push(path.join(p.runtime, 'venv'), ...(home ? YUE_REPOS.map((repo) => path.join(home, 'hub', `models--${repo.replace('/', '--')}`)) : []))
+  }
+  const found = []
+  for (const target of targets) {
+    const stat = await fsp.lstat(target).catch(() => null)
+    if (stat) found.push({ path: target, bytes: stat.isDirectory() ? await diskBytes(target) : 0 })
+  }
+  return found
+}
+
+// Like folderSize, but a file hard-linked from two places inside is counted once.
+async function diskBytes (dir) {
+  const seen = new Set()
+  let total = 0
+  for (const entry of await fsp.readdir(dir, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile()) continue
+    const stat = await fsp.lstat(path.join(entry.parentPath || entry.path, entry.name)).catch(() => null)
+    if (!stat || (stat.nlink > 1 && seen.has(stat.ino))) continue
+    seen.add(stat.ino)
+    total += stat.size
+  }
+  return total
+}
+
+// Installed engines that stop working without this one's files.
+async function engineDependents (id) {
+  return id === 'yue-mlx' && (await engineFiles('yue-ftw')).length ? ['yue-ftw'] : []
+}
+
 let installing = null
+// Removing an engine frees its files only. It refuses rather than guesses: not while
+// anything runs, not under another engine that needs these files, not from a test
+// profile that borrows someone else's engines.
+ipcMain.handle('engines:remove', async (_e, id) => {
+  if (typeof updateBlocksWork === 'function' && updateBlocksWork()) return { ok: false, message: '업데이트 설치를 준비하는 중에는 AI 엔진을 제거할 수 없습니다.' }
+  if (!ENGINES[id]) return { ok: false, message: '알 수 없는 엔진입니다.' }
+  const { name } = ENGINES[id]
+  if (installing || setupRunning) return { ok: false, message: '다른 엔진을 설치하거나 제거하는 중입니다.' }
+  if (currentJob || queue.length || activeWork) return { ok: false, message: '곡을 만드는 중이거나 대기 중인 곡이 있습니다. 끝난 뒤에 AI 엔진을 제거해 주세요.' }
+  installing = id
+  setupRunning += 1
+  try {
+    const settings = await readSettings()
+    if (settings.sharedRuntime) return { ok: false, message: '이 테스트 프로필은 원래 프로필의 엔진을 빌려 쓰고 있어 여기서는 제거할 수 없습니다.' }
+    const dependents = await engineDependents(id)
+    if (dependents.length) {
+      const names = dependents.map((other) => ENGINES[other].name).join(', ')
+      return { ok: false, dependents, message: `${names}도 이 엔진의 파일을 함께 씁니다. ${names}부터 제거해 주세요.` }
+    }
+    const files = await engineFiles(id)
+    if (!files.length) return { ok: false, message: `${name}의 설치 파일이 없습니다.` }
+    const venv = path.join(paths().runtime, 'venv') + path.sep
+    if (worker && (workerEngine === id || (['yue-mlx', 'yue-ftw'].includes(id) && ['yue-mlx', 'yue-ftw'].includes(workerEngine)))) {
+      const closed = new Promise((resolve) => worker.once('close', resolve))
+      stopWorker()
+      await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, 5000))])
+    }
+    // The flag goes first: if a file then refuses to go, the engine reads as not
+    // installed and removing it again picks up the rest.
+    const { [id]: _safe, ...safeMode } = settings.safeMode || {}
+    await writeSettings({ safeMode, ...{ ace: { aceInstalled: false }, 'yue-mlx': { yueMlxInstalled: false }, 'yue-ftw': { yueFtwInstalled: false },
+      yue: { setupDone: false, ...(String(settings.ffmpeg || '').startsWith(venv) ? { ffmpeg: null } : {}) } }[id] })
+    if (id === 'yue') ffmpegFound = null
+    for (const file of files) await fsp.rm(file.path, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+    log('engine removed', id, files)
+    return { ok: true, id, removed: files, freedBytes: files.reduce((sum, file) => sum + file.bytes, 0) }
+  } catch (error) {
+    log('engine remove failed', id, error.message)
+    return { ok: false, message: `${name}의 파일을 모두 지우지 못했습니다. 이 파일을 쓰는 프로그램을 닫고 다시 제거해 주세요.\n${error.message}` }
+  } finally {
+    installing = null
+    setupRunning -= 1
+  }
+})
+
 ipcMain.handle('engines:install', async (_e, id) => {
   if (typeof updateBlocksWork === 'function' && updateBlocksWork()) return { ok: false, message: '업데이트 설치를 준비하는 중에는 AI 엔진을 설치할 수 없습니다.' }
   activeWork += 1
@@ -2164,7 +2247,9 @@ ipcMain.handle('engines:install', async (_e, id) => {
   if (!check.ok) return { ok: false, blocked: true, problems: check.problems }
   if (installing) return { ok: false, message: '다른 엔진을 설치하는 중입니다.' }
   // The engine being replaced must let go of its files first.
-  if (workerEngine === id && !currentJob) stopWorker()
+  // The two MLX engines share one environment, so installing either replaces files both use.
+  const sharesFiles = ['yue-mlx', 'yue-ftw'].includes(id) && ['yue-mlx', 'yue-ftw'].includes(workerEngine)
+  if ((workerEngine === id || sharesFiles) && !currentJob) stopWorker()
   if (currentJob || queue.length || activeWork > 1) {
     return { ok: false, message: '곡을 만드는 중입니다. 끝난 뒤에 AI 엔진을 설치해 주세요.' }
   }
@@ -2699,7 +2784,8 @@ ipcMain.handle('song:replay', async (_e, input) => {
     const meta = JSON.parse(await fsp.readFile(path.join(dir, 'meta.json'), 'utf8'))
     const engine = canonicalEngineId(meta.engineId) || canonicalEngineId(meta.engine)
     if (!['yue-mlx', 'yue-ftw'].includes(engine)) return { ok: false, message: '정확한 단계 재사용은 현재 YuE2 Apple Silicon의 검증된 artifact에서 지원합니다.' }
-    const attempt = meta.attempt ? await fsp.realpath(meta.attempt) : path.join(dir, 'yue-mlx')
+    const attempt = meta.attempt ? await fsp.realpath(meta.attempt).catch(() => null) : path.join(dir, 'yue-mlx')
+    if (!attempt) return { ok: false, message: '이 곡의 작업 자료가 없어 단계를 재사용할 수 없습니다. 정리한 곡은 같은 입력으로 새로 만들어 주세요.' }
     const location = path.relative(dir, attempt)
     if (!location || location === '..' || location.startsWith(`..${path.sep}`) || path.isAbsolute(location)) return { ok: false, message: '원본 곡 안의 단계 자료가 필요합니다.' }
     const sourceMeta = input.stage === 'plan' ? 'plan_manifest.json' : 'result.json'
@@ -4660,8 +4746,8 @@ async function createWindow () {
       event.preventDefault()
       dialog.showMessageBoxSync(win, {
         type: 'warning', buttons: ['확인'], defaultId: 0,
-        title: 'AI 엔진 설치 중', message: 'AI 엔진을 설치하거나 모델을 변환하는 중입니다.',
-        detail: '설치가 끝난 뒤에 창을 닫아 주세요. 지금 닫으면 설치가 깨질 수 있습니다.'
+        title: 'AI 엔진 작업 중', message: 'AI 엔진을 설치하거나 제거하는 중입니다.',
+        detail: '작업이 끝난 뒤에 창을 닫아 주세요. 지금 닫으면 엔진 파일이 일부만 남을 수 있습니다.'
       })
       return
     }

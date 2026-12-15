@@ -77,8 +77,8 @@ test('song metadata engineId keeps MLX distinct when cloning or reusing a song',
 test('MLX YuE2 keeps a requested length without auto-injecting token limits', () => {
   const start = app.indexOf('const TOKENS_PER_SECOND')
   const end = app.indexOf('function readAdvanced ()', start)
-  const context = vm.createContext({ Math, MAX_SONG_TOKENS: 9000, isMlxEngine: id => ['yue-mlx', 'yue-ftw'].includes(id) })
-  vm.runInContext(app.slice(start, end), context)
+  const context = vm.createContext({ Math, MAX_SONG_TOKENS: 9000 })
+  vm.runInContext(app.match(/const isMlxEngine = .*\n/)[0] + app.slice(start, end), context)
 
   const mlx = context.generationLengthPlan('yue-mlx', 180, { lyrics: '[Verse]\n테스트' })
   assert.equal(mlx.requestedTarget, 180)

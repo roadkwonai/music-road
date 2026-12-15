@@ -43,9 +43,9 @@ test('custom length survives restoring saved settings and invalid input stays in
     targetHint: { textContent: '', classList: { toggle () {} } }
   }
   let engine = 'ace'
-  const context = { $: id => elements[id], currentEngine: () => engine, isMlxEngine: id => id === 'yue-mlx', showLyricsCheckHint () {} }
+  const context = { $: id => elements[id], currentEngine: () => engine, showLyricsCheckHint () {} }
   const source = fs.readFileSync(require('node:path').join(__dirname, '../renderer/app.js'), 'utf8')
-  vm.runInNewContext(source.slice(source.indexOf('function readTarget ('), source.indexOf('function lengthPlan (')), context)
+  vm.runInNewContext(source.match(/const isMlxEngine = .*\n/)[0] + source.slice(source.indexOf('function readTarget ('), source.indexOf('function lengthPlan (')), context)
   context.setTarget(7.5)
   assert.equal(elements.target.value, 'custom')
   assert.equal(context.readTarget(), 7.5)

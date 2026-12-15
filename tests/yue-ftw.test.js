@@ -123,3 +123,99 @@ for mode, target in (('song', ['-m', 'lyra.cli']), ('plan', None)):
     assert (meta['engineId'], meta['engine'], meta['source']) == ('yue-ftw', 'YuE2 FTW v2', {'modelRepo': 'ftw'}), meta
 `)
 })
+
+const setupHarness = String.raw`
+import errno, json, os, sys, tempfile, types
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+root = Path(tempfile.mkdtemp()).resolve(); base, target = root / 'yue-mlx', root / 'yue-ftw'
+(base / 'src/src').mkdir(parents=True); (base / 'vae').mkdir()
+(base / 'paths.json').write_text(json.dumps({'vae': str(base / 'vae'), 'source': {'runtimeCommit': 'c', 'modelRepo': 'base'}}))
+downloads = []
+def snapshot_download(repo, *, revision, local_dir, allow_patterns):
+    downloads.append((repo, revision))
+    for name in allow_patterns:
+        file = Path(local_dir) / name; file.parent.mkdir(parents=True, exist_ok=True); file.write_text('original ' + name)
+def verify_conversion(models):
+    if not (models / 'good').is_file(): raise ValueError('bad weights')
+    return {'precisions': {'8bit': {}}}
+def prepare(checkpoint, models, *, precision):
+    assert precision == '8bit' and (checkpoint / 'LICENSE').read_text() == 'original LICENSE'
+    assert (checkpoint / 'THIRD_PARTY_NOTICES.md').read_text() == 'original base/THIRD_PARTY_NOTICES.md'
+    models.mkdir(); (models / 'good').write_text('converted')
+conversion = types.ModuleType('lyra.conversion'); conversion.verify_conversion, conversion.prepare = verify_conversion, prepare
+hub = types.ModuleType('huggingface_hub'); hub.snapshot_download = snapshot_download
+sys.modules.update({'lyra': types.ModuleType('lyra'), 'lyra.conversion': conversion, 'huggingface_hub': hub})
+import yue_ftw_setup as setup
+setup.ftw.apply = lambda: None
+setup.emit = lambda **_: None
+status = ['pass']
+def run(command, *, env):
+    if status[0] != 'pass': raise RuntimeError('decoder is damaged')
+    return json.dumps({'status': 'pass'})
+setup.run = run
+install = lambda: setup.main([str(target), str(base)])
+backups = lambda: list(target.glob('models.invalid-*'))
+`
+
+test('FTW setup downloads once, keeps good weights and removes the original after it verifies', () => {
+  python(setupHarness + String.raw`
+install()
+saved = json.loads((target / 'paths.json').read_text())
+assert downloads == [(setup.ftw.MODEL_REPO, setup.ftw.MODEL_REVISION)]
+assert saved['model'] == str(target / 'models') and saved['vae'] == str(base / 'vae')
+assert saved['source'] == {'runtimeCommit': 'c', 'modelRepo': setup.ftw.MODEL_REPO, 'modelRevision': setup.ftw.MODEL_REVISION}
+assert sorted(p.name for p in target.iterdir()) == ['models', 'paths.json']
+install()
+assert len(downloads) == 1 and not backups()
+`)
+})
+
+test('a damaged YuE2 decoder fails FTW setup without discarding or downloading the weights', () => {
+  python(setupHarness + String.raw`
+install(); status[0] = 'fail'
+try: install()
+except RuntimeError as error: assert 'decoder' in str(error)
+else: raise AssertionError('a failed check must not pass')
+assert (target / 'models/good').is_file() and not backups() and len(downloads) == 1
+`)
+})
+
+test('FTW setup replaces damaged weights but keeps them aside, also on drives without hard links', () => {
+  python(setupHarness + String.raw`
+install(); (target / 'models/good').unlink()
+def no_links(*_): raise OSError(errno.ENOTSUP, 'no hard links')
+setup.os.link = no_links
+install()
+assert len(downloads) == 2 and len(backups()) == 1 and (target / 'models/good').is_file()
+`)
+})
+
+test('installing either MLX engine stops an idle worker that uses the same files', async () => {
+  const install = async (id, workerEngine) => {
+    let handler, stopped = 0
+    const context = { ENGINES: { ace: {}, 'yue-mlx': {}, 'yue-ftw': {} }, activeWork: 0, currentJob: null, queue: [], setupRunning: 0, workerEngine, log () {},
+      engineCheck: async () => ({ ok: true }), stopWorker () { stopped += 1 }, ipcMain: { handle: (_channel, fn) => { handler = fn } },
+      runAceSetup: async () => 'ace', runYueMlxSetup: async () => 'yue-mlx', runYueFtwSetup: async () => 'yue-ftw', runSetup: async () => 'yue' }
+    vm.runInNewContext(main.slice(main.indexOf('let installing = null'), main.indexOf("ipcMain.handle('engines:skip'")), context)
+    assert.equal(await handler(null, id), id)
+    return stopped
+  }
+  assert.equal(await install('yue-mlx', 'yue-ftw'), 1)
+  assert.equal(await install('yue-ftw', 'yue-mlx'), 1)
+  assert.equal(await install('ace', 'yue-ftw'), 0)
+})
+
+test('a setup whose app has died stops instead of racing the retry', () => {
+  const code = setupHarness + String.raw`
+import threading
+setup.threading.Event.wait = lambda self, timeout=None: self.is_set()
+def broken(**event):
+    if event['type'] == 'progress': raise BrokenPipeError()
+setup.emit = broken
+hub.snapshot_download = lambda *a, **k: threading.Thread(target=threading.Event).run() or __import__('time').sleep(20)
+install()
+`
+  const result = spawnSync('python3', ['-c', code, path.join(root, 'python')], { encoding: 'utf8', timeout: 10000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
+  assert.equal(result.status, 1, result.stderr || String(result.signal))
+})

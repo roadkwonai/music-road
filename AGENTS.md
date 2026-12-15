@@ -45,6 +45,7 @@ AI 영상 제작의 기본 모델은 LTX 2.5 Distilled Q8이다. 뮤직비디오
 
 - ACE의 가사·프롬프트·옵션을 설계하거나 생성할 때는 **작업 요청마다 [동봉 스킬](skills/road-music/SKILL.md)과 [ACE 최적화 가이드](docs/ace-prompt-guide.md)를 먼저 읽고**, 해당 작업의 공식 원문 절과 [가사 태그 가이드](docs/lyrics-tags.md)를 참고한다. 현재 Turbo·0.6B와 공개 CLI에 적용되는 내용만 사용한다. `prompt:compose`·가사 점검 결과로 최종 caption 512자·정리된 가사 4,096자 이내인지 확인하고 잘림을 방지한다. 모델·CLI가 바뀌면 한계를 다시 확인하며, 원문이 없거나 버전이 맞지 않으면 공식 근거를 확인해 복구하고 확인 불가 상태를 보고한다.
 - YuE·`yue-mlx`의 가사·프롬프트·옵션을 설계하거나 생성할 때는 **작업 요청마다 [동봉 스킬](skills/road-music/SKILL.md)과 [YuE 제작 가이드](docs/yue-prompt-guide.md), 해당 [고정 공식·MLX 원문](docs/vendor/yue2/README.md)을 읽는다.** 사용자가 선택한 엔진을 보존하고 초기 YuE-v1·YuE2·커뮤니티 MLX를 구분한다. ACE의 입력 한계·Turbo 옵션을 적용하지 않으며, 목표 길이와 실제 길이·EOS·잘림을 대조한다. 공식 문서의 설치·별도 도구 예시를 현재 공개 CLI 지원이나 새 설치 권한으로 확대하지 않는다. 프롬프트 요청·생성 준비마다 [공식 가이드 기반 보정](docs/yue-prompt-guide.md#official-correction)을 적용한다. `song:prepare`의 `officialGuide` 점검으로 style·가사·옵션을 공식 규칙에 맞게 보정하고, 사용자 원문은 보정안을 제안해 승인받은 부분만 반영한다. 요청자에게는 초안만 요청한 경우를 포함해 매번 `## YuE2 공식 가이드 보정 보고` 절과 보정 전후 표로 참고 원문, 점검 결과, 보정 전후와 근거, 최종 프롬프트 구성을 알린다. 보정이 없어도 이 절을 생략하지 않는다([보고 형식](docs/yue-prompt-guide.md#official-report)).
+- `yue-ftw`([FTW v2](docs/yue-mlx.md#ftw))는 YuE2를 확장한 커뮤니티 모델이다. 사용자가 FTW v2나 `yue-ftw`를 고르면 엔진을 유지하고, 위 YuE 규칙과 아래 `yue-music` 스킬의 `yue-mlx` 절차를 엔진 이름만 바꿔 그대로 적용한다. 공식 YuE2 모델로 소개하지 않는다.
 - **`music-road-music-skills` 묶음이 설치되어 있을 때만** YuE·`yue-mlx` 음악의 기획·작사·프롬프트 작성·생성 준비·생성·결과 검수를 그 묶음의 `yue-music` 스킬로 시작하고, 그 스킬이 연결하는 단계 스킬(`yue-style-engineer`, `yue-lyric-writer`, `yue-lyric-reviewer`, `yue-pre-generation-check`, `yue-result-review` 등)로 YuE2 공식 가이드에 맞는 프롬프트를 만들어 음악을 생성한다. Claude Code는 `~/.claude/skills/yue-music`, Codex는 `${CODEX_HOME:-~/.codex}/skills/yue-music`(`$yue-music`)에 설치되며 원본은 `https://github.com/roadkwonai/music-road-music-skills`다. 설치 여부는 해당 경로에 `yue-music/SKILL.md`가 있는지로 판단한다. 설치되어 있지 않으면 이 스킬을 찾거나 설치·권유하지 않고 위 YuE 지침과 [YuE 제작 가이드](docs/yue-prompt-guide.md)로 그대로 진행한다. 스킬과 이 지침이 다르면 이 지침·실행 버전 `schema`·원문 보존·승인 규칙을 우선한다.
 - 추가 후보·재제작을 제안하기 전 [효율·중단·추천 기준](docs/music-review.md#retry-value)으로 이전 시도·전체 회귀·비용을 판단한다. 순이득 없는 반복은 추천하지 않고 가장 안정적인 후보와 현실적인 방법 하나를 먼저 제안한다. 명확한 기술 원인의 수정과 한계를 알고 명시한 한정 실험은 구분하며 사용자 원문·엔진·기존 승인 범위를 유지한다.
 - YuE MLX 가사 수정·재생성은 [악보 선택](docs/yue-prompt-guide.md#score-choice)과 [전곡·구간 검수](docs/yue-prompt-guide.md#lyrics-verification)를 따른다. 기존 ABC 재사용을 무조건 기본으로 삼지 않고 가사 전달 우선·명시한 선율 보존을 구분한다. 승인 원문을 유지하며 입력·악보·파일 검사·자동 전사·직접 청취 판정을 나눠 보고한다.
@@ -63,7 +64,7 @@ AI 영상 제작의 기본 모델은 LTX 2.5 Distilled Q8이다. 뮤직비디오
 
 ## 안전 경계
 
-- `--confirm`이 필요한 삭제, 대기열 비우기, 진행 중인 서비스 중단, 모델·곡 라이브러리 이동은 사용자가 요청한 범위에서만 실행한다.
+- `--confirm`이 필요한 삭제, AI 엔진 제거(`engines:remove`), 대기열 비우기, 진행 중인 서비스 중단, 모델·곡 라이브러리 이동은 사용자가 요청한 범위에서만 실행한다.
 - 외부 전송·브라우저 열기·피드백 전송 명령은 사용자의 명시적 요청 없이는 실행하지 않는다.
 - 사용자의 명시적 요청 없이 기존 GUI 작업·엔진 설치·생성·렌더를 종료하거나, 라이브러리·모델을 이동하지 않는다. 테스트는 `ROADMUSIC_DATA_DIR`로 분리한 임시 데이터 폴더에서 한다.
 - 같은 출력 경로를 동시에 쓰지 않는다. 출력 파일은 실제 절대 경로를 사용하고, 기존 파일 덮어쓰기는 사용자가 요청한 경우에만 `--overwrite`를 쓴다.

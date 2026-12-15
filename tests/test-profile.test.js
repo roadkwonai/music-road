@@ -43,6 +43,7 @@ test('test profile pins only the shared runtime and keeps a fresh library', asyn
     dataDir: runtime,
     hfHome: models,
     pythonPath: original.pythonPath,
+    sharedRuntime: true,
     songsDir: path.join(target, 'Songs'),
     autoMp3: true,
     dropWav: true,
